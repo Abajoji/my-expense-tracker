@@ -75,6 +75,7 @@ export interface UserSettings {
   theme: "light" | "dark" | "system";
   payoff_extra?: number | string;
   payoff_strategy?: "avalanche" | "snowball";
+  monthly_email?: boolean;
 }
 
 export type DebtKind = "credit_card" | "emi" | "loan" | "other";

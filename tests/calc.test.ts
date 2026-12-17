@@ -169,3 +169,16 @@ test("payoff: payment below interest never finishes and is flagged", () => {
   assert.equal(r.months, null);
   assert.deepEqual(r.underwater, ["Card"]);
 });
+
+import { buildMonthlySummary } from "../src/lib/summary";
+
+test("monthly summary: totals, escaping and empty month", () => {
+  const tx = (id: string, type: "income" | "expense", amount: number, date: string, desc = "x"): Transaction => ({ id, user_id: "u", type, amount, category_id: null, description: desc, transaction_date: date, payment_method: null, notes: null, recurring_id: null, created_at: "", updated_at: "" });
+  const data = { transactions: [tx("1", "income", 1000, "2026-11-01"), tx("2", "expense", 400, "2026-11-10")], categories: [], budgets: [], goals: [], recurring: [], currency: "USD", name: "<b>Stan</b>" };
+  const s = buildMonthlySummary(data, new Date(2026, 10, 15), "https://example.test");
+  assert.equal(s.empty, false);
+  assert.match(s.text, /Income: \$1,000\.00/);
+  assert.match(s.text, /Saved: \$600\.00 \(60% of income\)/);
+  assert.ok(!s.html.includes("<b>Stan</b>"));
+  assert.equal(buildMonthlySummary(data, new Date(2026, 8, 15), "https://example.test").empty, true);
+});

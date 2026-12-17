@@ -28,12 +28,20 @@ Money columns are `numeric(12,2)` with `> 0` checks (goal `current_amount` allow
 | Table | Key columns | Notes |
 | --- | --- | --- |
 | `profiles` | `id` (= auth user id), `email`, `display_name` | Created by trigger on signup. Users can read/update only their own row. |
-| `user_settings` | `user_id` PK, `currency` (ISO 4217, default `USD`), `date_format`, `theme` | Created by trigger on signup. |
+| `user_settings` | `user_id` PK, `currency` (ISO 4217, default `USD`), `date_format`, `theme` (default `dark`), `payoff_extra`, `payoff_strategy` (`avalanche`/`snowball`), `monthly_email` (default false), `last_summary_month` (`YYYY-MM`) | Created by trigger on signup. |
 | `categories` | `id`, `user_id`, `name` (unique per user, case-insensitive), `kind` (`expense`/`income`/`both`), `color` | No categories are pre-created. Suggestions are offered in the UI only. |
-| `transactions` | `id`, `user_id`, `type` (`income`/`expense`), `amount`, `category_id`, `description`, `transaction_date`, `payment_method`, `notes`, `recurring_id` | Composite FK `(category_id, user_id)` guarantees a transaction can only use the owner's own category. Deleting a category sets `category_id` to null (transaction kept). |
+| `transactions` | `id`, `user_id`, `type` (`income`/`expense`), `amount`, `category_id`, `description`, `transaction_date`, `payment_method`, `notes`, `recurring_id`, `receipt_path` | `receipt_path` must start with the owner's user id (CHECK). Composite FK `(category_id, user_id)` guarantees a transaction can only use the owner's own category. Deleting a category sets `category_id` to null (transaction kept). |
 | `budgets` | `id`, `user_id`, `category_id` (null = overall monthly budget), `amount` | Unique per `(user_id, category_id)` with `NULLS NOT DISTINCT`, so one overall budget per user. Deleting a category deletes its budget. |
 | `savings_goals` | `id`, `user_id`, `name`, `target_amount`, `current_amount`, `target_date`, `description` | Progress, remaining, monthly target and completion are computed in the app. |
 | `recurring_transactions` | `id`, `user_id`, `type`, `amount`, `category_id`, `description`, `frequency` (`weekly`/`biweekly`/`monthly`/`quarterly`/`annually`), `start_date`, `next_due_date`, `end_date`, `is_active`, `last_recorded_date` | Schedules only. Nothing is ever posted automatically. |
+| `debts` | `id`, `user_id`, `name`, `kind` (`credit_card`/`emi`/`loan`/`other`), `balance` (≥0), `apr` (0–100), `min_payment`, `due_day` (1–31), `notes` | Payoff planner input. User-entered only. Own-row RLS, sanitising trigger. |
+
+### Storage
+
+Bucket `receipts` is **private** (5 MB limit; JPEG, PNG, WebP, HEIC/HEIF, PDF). Policies on `storage.objects` allow
+select/insert/update/delete only when the first folder of the object name equals `auth.uid()`.
+Files are named `<user id>/<transaction id>/<random>.<ext>`. The app removes a receipt when its transaction is deleted
+and removes all of a user's receipts before calling `delete_my_account`.
 
 ### Indexes
 `transactions(user_id, transaction_date desc)`, `transactions(user_id, type, transaction_date)`,

@@ -34,6 +34,20 @@ export default function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
 
 
+  const [sendingPreview, setSendingPreview] = useState(false);
+  async function sendPreview() {
+    setSendingPreview(true);
+    try {
+      const res = await fetch("/api/summary/preview", { method: "POST" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? "Couldn't send the email.");
+      toast(`Summary sent to ${body.to}`);
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    }
+    setSendingPreview(false);
+  }
+
   async function updateSetting(patch: Partial<UserSettings>) {
     const next = { ...settings, ...patch };
     setSettings(next);
@@ -161,6 +175,17 @@ export default function SettingsPage() {
               />
             </Field>
             <div className="flex gap-3 text-muted" aria-hidden><Sun className="size-4" /><Moon className="size-4" /><Monitor className="size-4" /></div>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Monthly summary email" subtitle="On the 1st of each month, get last month's income, spending, top categories, unusual spending, budgets, goals and upcoming bills." />
+          <div className="space-y-3 p-5">
+            <label className="flex items-center gap-3 text-sm">
+              <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={!!settings.monthly_email} onChange={(e) => updateSetting({ monthly_email: e.target.checked })} />
+              Email me a monthly summary at <b className="break-all">{email}</b>
+            </label>
+            <Button variant="secondary" size="sm" loading={sendingPreview} onClick={sendPreview}>Send last month&apos;s summary now</Button>
           </div>
         </Card>
 

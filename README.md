@@ -18,6 +18,12 @@ savings goals, recurring schedules (confirmed manually), reports with CSV/Excel 
 | Savings goals | Multiple goals with target, saved amount, target date, description; progress %, remaining, monthly target, completion status; add/withdraw |
 | Recurring | Weekly, every 2 weeks, monthly, quarterly, annually; pause/resume, edit, delete. **Nothing is ever posted automatically**: due items appear for review and are recorded only when you press Confirm (or Skip) |
 | Reports | Monthly, quarterly, annual: total income, expenses, net savings, category breakdown, month-by-month comparison (and vs previous period / same month last year), highest-spending categories, average monthly spending; CSV and multi-sheet Excel export |
+| Goal forecast | For each goal: months to reach it at your current savings pace (last 3 complete months), the estimated date, and **why it changed** since the previous 3-month window, broken down by the categories (and income) that moved |
+| Ask assistant | Floating "Ask" chat that answers questions such as "where did I spend the most last month?", "compare this month to last", "am I over budget?", "bills due soon". Rule-based and free: it runs on the server against your own RLS-scoped data; no AI service or key is used |
+| Alerts | Dashboard flags unusual spending (a category this month is ≥1.5× its average of the previous 3 months, e.g. "Shopping is 2× your usual") and lists bills due in the next 14 days from your recurring schedules |
+| Payoff planner | Enter credit cards, EMIs and loans (balance, yearly rate, minimum payment). Choose highest-rate-first or smallest-balance-first plus an extra monthly amount; see debt-free date, total interest, savings vs minimums only, payoff order and a balance chart |
+| Receipts | Attach a receipt photo or PDF (≤5 MB, large photos shrunk in the browser) to any transaction. Stored in a private Supabase Storage bucket under your own folder; viewed through 5-minute signed links; removed when the transaction or account is deleted |
+| Monthly email | Opt-in in Settings. On the 1st of each month a Vercel Cron job emails last month's summary; "Send last month's summary now" sends one immediately. Needs the email variables below |
 | Settings | Display name, currency (display only, default USD), date format, light/dark/system theme, change password, export all data, delete account (type your email to confirm) |
 | Auth | Email sign-up with verification, log in/out, forgot/reset password, persistent sessions, protected routes |
 | PWA | Manifest, icons, Apple touch icon, service worker (static assets + offline page only, never financial data), standalone mode |
@@ -43,8 +49,17 @@ docs/DATABASE.md        schema and security documentation
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Vercel (all envs), `.env.local` | Supabase **publishable** key (`sb_publishable_…`). Safe in the browser: all access is enforced by RLS |
 | `NEXT_PUBLIC_SITE_URL` | optional | Fallback base URL for auth emails (the app normally uses the browser's origin) |
 
-**Never** add the Supabase service-role key or the database password to this app. It does not need them:
-account deletion runs through a locked-down database function.
+Optional, for the monthly summary email only. Add these in Vercel → Settings → Environment Variables, **Production only, marked Sensitive**. They are read only by server routes and never reach the browser:
+
+| Name | Value |
+| --- | --- |
+| `RESEND_API_KEY` | A Resend API key with "Sending access" only (free tier: 3,000 emails/month) |
+| `EMAIL_FROM` | Sender, e.g. `My Expenses <summary@your-domain.com>`. Without a verified domain use `My Expenses <onboarding@resend.dev>`, which can only deliver to the email address that owns the Resend account |
+| `CRON_SECRET` | A long random string. Vercel sends it to `/api/cron/monthly-summary`; other callers get 401 |
+| `SUPABASE_SECRET_KEY` | Supabase secret key (`sb_secret_…`), used only by the cron route to read opted-in users' data. Every query is filtered by user id. The "send now" button doesn't need it (it uses your own session) |
+
+Never put any of these in a `NEXT_PUBLIC_` variable or in browser code, and never add the database password.
+Account deletion runs through a locked-down database function and needs no secret key.
 
 Copy `.env.example` to `.env.local` for local development.
 
@@ -94,7 +109,8 @@ See [docs/DATABASE.md](docs/DATABASE.md). To set up a new Supabase project, run 
 * Client-side validation with zod before every write.
 * CSV/Excel exports neutralise spreadsheet formula injection.
 * Security headers (HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy).
-* Only the publishable key reaches the browser.
+* Only the publishable key reaches the browser. Email and cron secrets are server-only environment variables.
+* Receipts: private bucket, storage policies limit each user to `<their user id>/…`, a CHECK constraint stops a transaction pointing at another user's folder, and files are shown only via short-lived signed URLs.
 
 ## Testing results (2026-12-17)
 
@@ -103,6 +119,8 @@ See [docs/DATABASE.md](docs/DATABASE.md). To set up a new Supabase project, run 
 | RLS / two-user isolation, CRUD, constraints, sanitising, recurring confirm/skip/pause, category delete behaviour, account-deletion guard | 40 checks run in Postgres as two real `authenticated` users (`tests/rls.sql` is the reusable version) | 40/40 pass |
 | Account deletion | `delete_my_account` run as each test user | user and all rows removed (0 rows left in every table) |
 | Budget, savings, report, date-range and export calculations; form validation | `npm test` (9 unit tests) | 9/9 pass |
+| Debts table RLS, payoff settings, receipt path constraint, storage folder policies, private bucket | 13 checks run in Postgres as two `authenticated` users, rolled back | 13/13 pass |
+| Forecast, payoff (avalanche vs snowball vs minimums, underwater debts), monthly summary | `npm test` | 15/15 pass (all unit tests) |
 | Lint, type-check, production build | `npm run lint`, `tsc`, `next build` | pass |
 | Production deployment | Fetched live URL | 200 OK; `/dashboard` redirects to `/login` when signed out; manifest, service worker and security headers served |
 | Registration + email verification, password reset email, iPhone install, Windows install, multi-device sync | Needs a real inbox and devices | To be confirmed by the owner (see limitations) |
@@ -114,4 +132,7 @@ See [docs/DATABASE.md](docs/DATABASE.md). To set up a new Supabase project, run 
 * **Currency** changes the display symbol only; amounts are not converted, and all records share one currency.
 * **Multi-device sync** happens on page load and whenever the app regains focus (no live push).
 * **Offline:** the app shell loads offline, but data needs a connection (nothing financial is cached on the device).
+* **Monthly email** stays off until the email variables are set; with Resend's test sender it can only reach the Resend account owner's address. Vercel Hobby cron runs at most once a day and may fire any time within the scheduled hour.
+* **Payoff estimates** assume monthly interest at APR ÷ 12 and no new charges; lender statements are the source of truth.
+* **HEIC receipt photos** are stored as-is (most browsers other than Safari can't preview them).
 * **Leaked-password protection** (HaveIBeenPwned check) is a Supabase Pro feature and is off.
