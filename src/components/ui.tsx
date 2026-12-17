@@ -163,7 +163,7 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    setTimeout(() => ref.current?.querySelector<HTMLElement>("input,select,textarea,button")?.focus(), 30);
+    setTimeout(() => (ref.current?.querySelector<HTMLElement>("[data-autofocus]") ?? ref.current?.querySelector<HTMLElement>("input,select,textarea,button"))?.focus(), 30);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;

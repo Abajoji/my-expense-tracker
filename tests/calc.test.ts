@@ -182,3 +182,24 @@ test("monthly summary: totals, escaping and empty month", () => {
   assert.ok(!s.html.includes("<b>Stan</b>"));
   assert.equal(buildMonthlySummary(data, new Date(2026, 8, 15), "https://example.test").empty, true);
 });
+
+import { monthSummary, categoryAnalysis, budgetVsActual } from "../src/lib/insights";
+
+test("insights: month summary, category analysis and budget vs actual", () => {
+  const mk = (id: string, type: "income" | "expense", amount: number, date: string, cat: string | null): Transaction => ({ id, user_id: "u", type, amount, category_id: cat, description: id, transaction_date: date, payment_method: null, notes: null, recurring_id: null, created_at: "", updated_at: "" });
+  const cats: Category[] = [{ id: "g", user_id: "u", name: "Groceries", kind: "expense", color: "#f47230", created_at: "", updated_at: "" } as Category, { id: "r", user_id: "u", name: "Rent", kind: "expense", color: "#00b894", created_at: "", updated_at: "" } as Category];
+  const txs = [mk("1", "income", 3000, "2026-11-01", null), mk("2", "expense", 1000, "2026-11-02", "r"), mk("3", "expense", 300, "2026-11-10", "g"), mk("4", "expense", 1000, "2026-10-02", "r"), mk("5", "expense", 100, "2026-10-10", "g")];
+  const s = monthSummary(txs, cats, new Date(2026, 10, 15), new Date(2026, 11, 17));
+  assert.equal(s.current.expense, 1300);
+  assert.equal(s.expenseChange, 18.181818181818183);
+  assert.equal(s.changes[0].name, "Groceries");
+  assert.equal(s.changes[0].delta, 200);
+  assert.equal(s.perDay, 43.33);
+  const a = categoryAnalysis(txs, cats, new Date(2026, 10, 1), 3);
+  assert.deepEqual(a.rows[0].series, [0, 1000, 1000]);
+  assert.equal(a.rows[1].pct, 200);
+  const budgets = [{ id: "b1", user_id: "u", category_id: "g", amount: 250, created_at: "", updated_at: "" }] as Budget[];
+  const bva = budgetVsActual(budgets, txs, cats, new Date(2026, 10, 1));
+  assert.equal(bva.rows[0].state, "over");
+  assert.deepEqual(bva.unbudgeted.map((u) => u.name), ["Rent"]);
+});

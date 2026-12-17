@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL } from "./env";
 
-const PROTECTED = ["/dashboard", "/transactions", "/categories", "/budgets", "/goals", "/recurring", "/payoff", "/reports", "/settings"];
+const PROTECTED = ["/dashboard", "/transactions", "/categories", "/budgets", "/goals", "/recurring", "/payoff", "/insights", "/reports", "/settings"];
 const AUTH_ONLY = ["/login", "/signup", "/forgot-password"];
 
 export async function updateSession(request: NextRequest) {

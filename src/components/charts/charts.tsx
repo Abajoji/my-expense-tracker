@@ -131,3 +131,30 @@ export function SimpleBars({ data, dataKey, name, color = "var(--accent)", heigh
     </ResponsiveContainer>
   );
 }
+
+/** Stacked monthly spending for the top categories (others folded into "All other"). */
+export function StackedCategoryBars({ labels, rows, height = 260 }: { labels: string[]; rows: { id: string; name: string; color: string; series: number[] }[]; height?: number }) {
+  const { money } = useApp();
+  const top = rows.slice(0, 5);
+  const rest = rows.slice(5);
+  const series = rest.length
+    ? [...top, { id: "__other", name: "All other", color: "#94a3b8", series: labels.map((_, i) => rest.reduce((s, r) => s + r.series[i], 0)) }]
+    : top;
+  const data = labels.map((label, i) => Object.fromEntries([["label", label], ...series.map((s) => [s.id || "none", s.series[i]])]));
+  return (
+    <div className="space-y-3">
+      <Legend items={series.map((s) => ({ label: s.name, color: s.color }))} />
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart data={data} barCategoryGap="30%" margin={{ left: 0, right: 4, top: 4, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis dataKey="label" {...AXIS} />
+          <YAxis {...AXIS} width={56} tickFormatter={(v) => money(v, { compact: true })} />
+          <Tooltip content={<TooltipBox />} cursor={{ fill: "var(--surface-2)" }} />
+          {series.map((s, i) => (
+            <Bar key={s.id || "none"} dataKey={s.id || "none"} name={s.name} stackId="a" fill={s.color} stroke="var(--surface)" strokeWidth={2} maxBarSize={44} radius={i === series.length - 1 ? [4, 4, 0, 0] : 0} />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

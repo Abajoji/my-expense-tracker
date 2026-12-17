@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, ArrowLeftRight, Tags, PiggyBank, Target, Repeat, BarChart3, Settings, CreditCard, Plus, LogOut, MoreHorizontal,
+  LayoutDashboard, ArrowLeftRight, Tags, PiggyBank, Target, Repeat, BarChart3, Settings, CreditCard, Lightbulb, Plus, LogOut, MoreHorizontal,
 } from "lucide-react";
 import { cx, Spinner } from "./ui";
 import { useApp } from "./app-context";
@@ -14,6 +14,7 @@ import { AssistantButton } from "./assistant";
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
+  { href: "/insights", label: "Insights", icon: Lightbulb },
   { href: "/budgets", label: "Budgets", icon: PiggyBank },
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/recurring", label: "Recurring", icon: Repeat },
@@ -22,12 +23,25 @@ const NAV = [
   { href: "/categories", label: "Categories", icon: Tags },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
-const MOBILE_PRIMARY = ["/dashboard", "/transactions", "/budgets"];
+const MOBILE_PRIMARY = ["/dashboard", "/transactions", "/insights"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { profile, email, openAdd, closeAdd, addState, loading } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
+
+  // Keyboard shortcut: press "n" anywhere (outside a text field) to add a transaction.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.key.toLowerCase() !== "n" || e.metaKey || e.ctrlKey || e.altKey || addState.open) return;
+      if (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
+      e.preventDefault();
+      openAdd("expense");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openAdd, addState.open]);
 
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
@@ -41,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <div className="px-3">
           <button onClick={() => openAdd("expense")} className="mb-4 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-medium text-accent-fg hover:opacity-90">
-            <Plus className="size-4" /> Add transaction
+            <Plus className="size-4" /> Add transaction <kbd className="ml-1 rounded border border-accent-fg/30 px-1 text-[10px] opacity-70">N</kbd>
           </button>
         </div>
         <nav className="flex-1 space-y-0.5 px-3">
@@ -95,12 +109,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Plus className="size-6" />
             </button>
           </div>
-          {NAV.filter((n) => n.href === "/budgets").map(({ href, label, icon: Icon }) => (
+          {NAV.filter((n) => n.href === "/insights").map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href} className={cx("flex flex-col items-center gap-0.5 text-[10px]", active(href) ? "text-accent" : "text-muted")}>
               <Icon className="size-5" /> {label}
             </Link>
           ))}
-          <button onClick={() => setMoreOpen((o) => !o)} className={cx("flex flex-col items-center gap-0.5 text-[10px]", moreOpen || NAV.slice(3).some((n) => active(n.href)) ? "text-accent" : "text-muted")}>
+          <button onClick={() => setMoreOpen((o) => !o)} className={cx("flex flex-col items-center gap-0.5 text-[10px]", moreOpen || NAV.filter((n) => !MOBILE_PRIMARY.includes(n.href)).some((n) => active(n.href)) ? "text-accent" : "text-muted")}>
             <MoreHorizontal className="size-5" /> More
           </button>
         </div>
@@ -109,7 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {moreOpen && (
         <div className="fixed inset-0 z-20 lg:hidden" onClick={() => setMoreOpen(false)}>
           <div className="absolute inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] rounded-2xl border border-border bg-surface p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            {NAV.filter((n) => !["/dashboard", "/transactions", "/budgets"].includes(n.href)).map(({ href, label, icon: Icon }) => (
+            {NAV.filter((n) => !MOBILE_PRIMARY.includes(n.href)).map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} onClick={() => setMoreOpen(false)} className={cx("flex items-center gap-3 rounded-xl px-3 py-3 text-sm", active(href) ? "bg-surface-2 font-medium" : "text-text")}>
                 <Icon className="size-4 text-muted" /> {label}
               </Link>
