@@ -1,0 +1,113 @@
+export type TxType = "income" | "expense";
+export type CategoryKind = "expense" | "income" | "both";
+export type Frequency = "weekly" | "biweekly" | "monthly" | "quarterly" | "annually";
+
+export interface Category {
+  id: string;
+  user_id: string;
+  name: string;
+  kind: CategoryKind;
+  color: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Transaction {
+  id: string;
+  user_id: string;
+  type: TxType;
+  amount: number;
+  category_id: string | null;
+  description: string;
+  transaction_date: string; // yyyy-MM-dd
+  payment_method: string | null;
+  notes: string | null;
+  recurring_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Budget {
+  id: string;
+  user_id: string;
+  category_id: string | null;
+  amount: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SavingsGoal {
+  id: string;
+  user_id: string;
+  name: string;
+  target_amount: number;
+  current_amount: number;
+  target_date: string | null;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RecurringTransaction {
+  id: string;
+  user_id: string;
+  type: TxType;
+  amount: number;
+  category_id: string | null;
+  description: string;
+  payment_method: string | null;
+  notes: string | null;
+  frequency: Frequency;
+  start_date: string;
+  next_due_date: string;
+  end_date: string | null;
+  is_active: boolean;
+  last_recorded_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserSettings {
+  user_id: string;
+  currency: string;
+  date_format: string;
+  theme: "light" | "dark" | "system";
+}
+
+export interface Profile {
+  id: string;
+  email: string | null;
+  display_name: string | null;
+}
+
+export const FREQUENCY_LABELS: Record<Frequency, string> = {
+  weekly: "Weekly",
+  biweekly: "Every 2 weeks",
+  monthly: "Monthly",
+  quarterly: "Quarterly",
+  annually: "Annually",
+};
+
+export const CATEGORY_SUGGESTIONS: { name: string; kind: CategoryKind; color: string }[] = [
+  { name: "Food", kind: "expense", color: "#257de0" },
+  { name: "Groceries", kind: "expense", color: "#f47230" },
+  { name: "Rent", kind: "expense", color: "#00b894" },
+  { name: "Transportation", kind: "expense", color: "#f2a600" },
+  { name: "Shopping", kind: "expense", color: "#ee7fac" },
+  { name: "Entertainment", kind: "expense", color: "#008a17" },
+  { name: "Healthcare", kind: "expense", color: "#6a4ce2" },
+  { name: "Insurance", kind: "expense", color: "#ec4647" },
+  { name: "Utilities", kind: "expense", color: "#0e7490" },
+  { name: "Travel", kind: "expense", color: "#a16207" },
+  { name: "Education", kind: "expense", color: "#7c3aed" },
+  { name: "Subscriptions", kind: "expense", color: "#be185d" },
+  { name: "Other", kind: "both", color: "#78716c" },
+];
+
+export const CURRENCIES = [
+  "USD", "EUR", "GBP", "INR", "CAD", "AUD", "JPY", "CNY", "CHF", "SGD", "AED", "MXN", "BRL", "ZAR", "NZD", "HKD", "SEK", "NOK", "DKK", "KRW",
+];
+
+export const COLOR_CHOICES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647", "#0e7490", "#a16207", "#be185d", "#78716c"];
+
+export const DATE_FORMATS = ["MM/dd/yyyy", "dd/MM/yyyy", "yyyy-MM-dd", "MMM d, yyyy", "d MMM yyyy"];
