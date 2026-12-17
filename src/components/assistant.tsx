@@ -16,7 +16,10 @@ export function AssistantButton() {
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [msgs, open]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a Promise from scrollIntoView, which React would treat as a cleanup function.
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [msgs, open]);
 
   async function ask(q: string) {
     const question = q.trim();
