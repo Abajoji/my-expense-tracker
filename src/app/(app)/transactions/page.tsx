@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Search, Pencil, Trash2, Download, Plus, ArrowLeftRight, Repeat } from "lucide-react";
+import { Search, Pencil, Trash2, Download, Plus, ArrowLeftRight, Repeat, Paperclip } from "lucide-react";
 import { useApp } from "@/components/app-context";
 import { useToast } from "@/components/toast";
 import { PeriodFilter } from "@/components/period-filter";
@@ -14,6 +14,7 @@ import { rangeFor, type DateRange, type PeriodKey } from "@/lib/periods";
 import type { Transaction } from "@/lib/types";
 import { downloadCSV, downloadXLSX } from "@/lib/export";
 import { transactionRows, TX_HEADERS } from "@/lib/rows";
+import { openReceipt, removeReceipt } from "@/lib/receipts";
 
 type PeriodOrAll = PeriodKey | "all";
 
@@ -65,6 +66,7 @@ export default function TransactionsPage() {
     const { error } = await supabase.from("transactions").delete().eq("id", deleting.id);
     setBusy(false);
     if (error) return toast(errorMessage(error), "error");
+    await removeReceipt(supabase, deleting.receipt_path);
     toast("Transaction deleted");
     setDeleting(null);
     notifyChange();
@@ -142,6 +144,7 @@ export default function TransactionsPage() {
                       <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(t)}>
                         <div className="flex items-center gap-1.5 truncate text-sm font-medium">
                           {t.description} {t.recurring_id && <Repeat className="size-3 text-muted" aria-label="From recurring schedule" />}
+                          {t.receipt_path && <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); openReceipt(supabase, t.receipt_path!).catch((err) => toast(errorMessage(err), "error")); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); openReceipt(supabase, t.receipt_path!).catch((err) => toast(errorMessage(err), "error")); } }} className="text-accent hover:text-text" aria-label="View receipt" title="View receipt"><Paperclip className="size-3.5" /></span>}
                         </div>
                         <div className="truncate text-xs text-muted">
                           {c?.name ?? "Uncategorized"}{t.payment_method ? ` · ${t.payment_method}` : ""}{t.notes ? ` · ${t.notes}` : ""}

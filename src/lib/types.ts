@@ -23,6 +23,7 @@ export interface Transaction {
   payment_method: string | null;
   notes: string | null;
   recurring_id: string | null;
+  receipt_path?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -72,6 +73,24 @@ export interface UserSettings {
   currency: string;
   date_format: string;
   theme: "light" | "dark" | "system";
+  payoff_extra?: number | string;
+  payoff_strategy?: "avalanche" | "snowball";
+}
+
+export type DebtKind = "credit_card" | "emi" | "loan" | "other";
+export const DEBT_KIND_LABELS: Record<DebtKind, string> = { credit_card: "Credit card", emi: "EMI", loan: "Loan", other: "Other" };
+
+export interface Debt {
+  id: string;
+  user_id: string;
+  name: string;
+  kind: DebtKind;
+  balance: number;
+  apr: number;
+  min_payment: number;
+  due_day: number | null;
+  notes: string | null;
+  created_at: string;
 }
 
 export interface Profile {

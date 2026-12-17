@@ -52,6 +52,16 @@ export const goalSchema = z
     description: optText(1000),
   });
 
+export const debtSchema = z.object({
+  name: z.string().trim().min(1, "Enter a name").max(80),
+  kind: z.enum(["credit_card", "emi", "loan", "other"]),
+  balance: moneyOrZero,
+  apr: z.string().trim().regex(/^\d{1,3}(\.\d{1,3})?$/, "Enter the yearly interest rate, e.g. 36 or 13.5").transform(Number).refine((n) => n <= 100, "Rate must be 100% or less"),
+  min_payment: moneyOrZero,
+  due_day: z.string().trim().transform((s) => (s ? Number(s) : null)).pipe(z.number().int().min(1, "Day must be 1–31").max(31, "Day must be 1–31").nullable()),
+  notes: optText(1000),
+});
+
 export const recurringSchema = z
   .object({
     type: z.enum(["income", "expense"]),

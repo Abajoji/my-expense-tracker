@@ -4,7 +4,7 @@ import { Logo } from "@/components/logo";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, ArrowLeftRight, Tags, PiggyBank, Target, Repeat, BarChart3, Settings, Plus, LogOut, MoreHorizontal,
+  LayoutDashboard, ArrowLeftRight, Tags, PiggyBank, Target, Repeat, BarChart3, Settings, CreditCard, Plus, LogOut, MoreHorizontal,
 } from "lucide-react";
 import { cx, Spinner } from "./ui";
 import { useApp } from "./app-context";
@@ -17,6 +17,7 @@ const NAV = [
   { href: "/budgets", label: "Budgets", icon: PiggyBank },
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/recurring", label: "Recurring", icon: Repeat },
+  { href: "/payoff", label: "Payoff planner", icon: CreditCard },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/categories", label: "Categories", icon: Tags },
   { href: "/settings", label: "Settings", icon: Settings },

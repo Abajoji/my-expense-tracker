@@ -8,6 +8,7 @@ import { useToast } from "@/components/toast";
 import { Alert, Button, Card, CardHeader, Field, Input, Modal, PageHeader, Segmented, Select } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import { fetchTransactions, errorMessage } from "@/lib/data";
+import { removeAllReceipts } from "@/lib/receipts";
 import { passwordSchema, firstError } from "@/lib/validation";
 import { CURRENCIES, DATE_FORMATS, FREQUENCY_LABELS, type UserSettings } from "@/lib/types";
 import { downloadCSV, downloadXLSX } from "@/lib/export";
@@ -107,6 +108,12 @@ export default function SettingsPage() {
     setDeleteError("");
     if (confirmEmail.trim().toLowerCase() !== email.toLowerCase()) return setDeleteError("Type your email exactly to confirm.");
     setDeleting(true);
+    try {
+      await removeAllReceipts(supabase, userId);
+    } catch (e) {
+      setDeleting(false);
+      return setDeleteError(`Couldn't remove your receipt photos: ${errorMessage(e)}`);
+    }
     const { error } = await supabase.rpc("delete_my_account", { confirm_email: confirmEmail.trim() });
     if (error) {
       setDeleting(false);

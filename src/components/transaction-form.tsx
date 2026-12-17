@@ -9,6 +9,8 @@ import { useApp } from "./app-context";
 import { useToast } from "./toast";
 import { Alert, Button, Field, Input, Modal, Segmented, Textarea } from "./ui";
 import { CategorySelect, resolveCategory } from "./category-select";
+import { Paperclip, X } from "lucide-react";
+import { openReceipt, receiptProblem, removeReceipt, uploadReceipt, RECEIPT_ACCEPT } from "@/lib/receipts";
 
 const PAYMENT_METHODS = ["Cash", "Debit card", "Credit card", "Bank transfer", "Mobile payment", "Check", "Other"];
 
@@ -33,7 +35,18 @@ function TransactionModalInner({ open, onClose, initial, defaultType = "expense"
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [dropReceipt, setDropReceipt] = useState(false);
+  const existingReceipt = dropReceipt ? null : initial?.receipt_path ?? null;
 
+
+  function pick(f?: File) {
+    if (!f) return;
+    const problem = receiptProblem(f);
+    if (problem) return setError(problem);
+    setError("");
+    setFile(f);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,12 +76,32 @@ function TransactionModalInner({ open, onClose, initial, defaultType = "expense"
       return setError(firstError(parsed.error));
     }
     const q = initial
-      ? supabase.from("transactions").update(parsed.data).eq("id", initial.id)
-      : supabase.from("transactions").insert({ ...parsed.data, user_id: userId });
-    const { error: err } = await q;
+      ? supabase.from("transactions").update(parsed.data).eq("id", initial.id).select("id").single()
+      : supabase.from("transactions").insert({ ...parsed.data, user_id: userId }).select("id").single();
+    const { data: row, error: err } = await q;
+    if (err || !row) {
+      setSaving(false);
+      return setError(errorMessage(err));
+    }
+    let receiptWarning = "";
+    const oldPath = initial?.receipt_path ?? null;
+    try {
+      if (file) {
+        const path = await uploadReceipt(supabase, userId, row.id, file);
+        const { error: e2 } = await supabase.from("transactions").update({ receipt_path: path }).eq("id", row.id);
+        if (e2) { await removeReceipt(supabase, path); throw e2; }
+        await removeReceipt(supabase, oldPath);
+      } else if (dropReceipt && oldPath) {
+        const { error: e2 } = await supabase.from("transactions").update({ receipt_path: null }).eq("id", row.id);
+        if (e2) throw e2;
+        await removeReceipt(supabase, oldPath);
+      }
+    } catch (e) {
+      receiptWarning = `Saved, but the receipt couldn't be updated: ${errorMessage(e)}`;
+    }
     setSaving(false);
-    if (err) return setError(errorMessage(err));
-    toast(initial ? "Transaction updated" : type === "income" ? "Income added" : "Expense added");
+    if (receiptWarning) toast(receiptWarning, "error");
+    else toast(initial ? "Transaction updated" : type === "income" ? "Income added" : "Expense added");
     notifyChange();
     onClose();
   }
@@ -121,6 +154,22 @@ function TransactionModalInner({ open, onClose, initial, defaultType = "expense"
         </Field>
         <Field label="Notes (optional)">
           <Textarea value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+        <Field label="Receipt photo (optional)" hint="Photo or PDF, up to 5 MB. Stored privately; only you can see it.">
+          {file ? (
+            <div className="flex items-center gap-2 text-sm">
+              <Paperclip className="size-4 text-accent" /><span className="min-w-0 flex-1 truncate">{file.name}</span>
+              <button type="button" onClick={() => setFile(null)} className="rounded-lg p-1 text-muted hover:text-expense" aria-label="Remove selected file"><X className="size-4" /></button>
+            </div>
+          ) : existingReceipt ? (
+            <div className="flex items-center gap-3 text-sm">
+              <button type="button" className="flex items-center gap-1 text-accent underline" onClick={() => openReceipt(supabase, existingReceipt).catch((e) => setError(errorMessage(e)))}><Paperclip className="size-4" /> View receipt</button>
+              <label className="cursor-pointer text-muted hover:text-text">Replace<input type="file" accept={RECEIPT_ACCEPT} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} /></label>
+              <button type="button" className="text-muted hover:text-expense" onClick={() => setDropReceipt(true)}>Remove</button>
+            </div>
+          ) : (
+            <input type="file" accept={RECEIPT_ACCEPT} onChange={(e) => pick(e.target.files?.[0])} className="block w-full text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-2 file:text-sm file:font-medium file:text-text" />
+          )}
         </Field>
         {error && <Alert>{error}</Alert>}
       </form>

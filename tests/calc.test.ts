@@ -138,3 +138,34 @@ test("savings trend: no data and not saving", () => {
   const neg = savingsTrend([tx({ amount: 50, transaction_date: "2026-11-01" })], cats, today);
   assert.equal(goalForecast({ target_amount: 100, current_amount: 0, target_date: null }, neg, today).status, "not-saving");
 });
+
+import { simulatePayoff } from "../src/lib/payoff";
+
+test("payoff: zero-interest debt with fixed payment finishes on time", () => {
+  const r = simulatePayoff([{ id: "a", name: "EMI", balance: 1200, apr: 0, min_payment: 100 }], 0, "avalanche");
+  assert.equal(r.months, 12);
+  assert.equal(r.totalInterest, 0);
+  assert.equal(r.totalPaid, 1200);
+});
+
+test("payoff: avalanche pays less interest than snowball, extra beats minimums only", () => {
+  const debts = [
+    { id: "cc", name: "Card", balance: 3000, apr: 36, min_payment: 90 },
+    { id: "ln", name: "Loan", balance: 1000, apr: 10, min_payment: 50 },
+  ];
+  const av = simulatePayoff(debts, 200, "avalanche");
+  const sb = simulatePayoff(debts, 200, "snowball");
+  const base = simulatePayoff(debts, 0, "avalanche", false);
+  assert.ok(av.months! > 0 && sb.months! > 0);
+  assert.ok(av.totalInterest <= sb.totalInterest);
+  assert.ok(base.months === null || base.months > av.months!);
+  assert.ok(base.totalInterest > av.totalInterest);
+  assert.equal(av.debts.find((d) => d.id === "cc")!.order, 1);
+  assert.equal(sb.debts.find((d) => d.id === "ln")!.order, 1);
+});
+
+test("payoff: payment below interest never finishes and is flagged", () => {
+  const r = simulatePayoff([{ id: "x", name: "Card", balance: 10000, apr: 40, min_payment: 100 }], 0, "avalanche");
+  assert.equal(r.months, null);
+  assert.deepEqual(r.underwater, ["Card"]);
+});
