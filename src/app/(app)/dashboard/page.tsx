@@ -5,6 +5,7 @@ import { differenceInCalendarDays, parseISO, startOfMonth, endOfMonth } from "da
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Repeat, Wallet, PiggyBank, Target, Plus, TrendingUp, CalendarClock } from "lucide-react";
 import { SavingsPaceCard } from "@/components/savings-pace";
 import { BudgetBar } from "@/components/budget-bars";
+import { CountUp } from "@/components/count-up";
 import { savingsTrend } from "@/lib/forecast";
 import { unusualSpending, upcomingBills } from "@/lib/assistant";
 import { FREQUENCY_LABELS } from "@/lib/types";
@@ -18,7 +19,7 @@ import { iso, rangeFor, todayISO, type DateRange, type PeriodKey } from "@/lib/p
 import { budgetStatuses } from "@/lib/budget";
 import { pct } from "@/lib/format";
 
-function Stat({ label, value, sub, icon, tone }: { label: string; value: string; sub?: React.ReactNode; icon: React.ReactNode; tone?: "income" | "expense" }) {
+function Stat({ label, value, sub, icon, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: React.ReactNode; tone?: "income" | "expense" }) {
   return (
     <Card className="p-4 sm:p-5">
       <div className="flex items-center justify-between text-muted">
@@ -117,15 +118,15 @@ export default function DashboardPage() {
       ) : (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Income" value={money(view.t.income)} icon={<ArrowDownRight className="size-4" />} tone="income" sub="Selected period" />
-            <Stat label="Expenses" value={money(view.t.expense)} icon={<ArrowUpRight className="size-4" />} tone="expense" sub="Selected period" />
+            <Stat label="Income" value={<CountUp value={view.t.income} format={(n) => money(n)} />} icon={<ArrowDownRight className="size-4" />} tone="income" sub="Selected period" />
+            <Stat label="Expenses" value={<CountUp value={view.t.expense} format={(n) => money(n)} />} icon={<ArrowUpRight className="size-4" />} tone="expense" sub="Selected period" />
             <Stat
               label="Savings"
-              value={money(view.t.net, { sign: true })}
+              value={<CountUp value={view.t.net} format={(n) => money(n, { sign: true })} />}
               icon={<PiggyBank className="size-4" />}
               sub={view.t.income > 0 ? `${Math.round(pct(view.t.net, view.t.income))}% of income saved` : "Income minus expenses"}
             />
-            <Stat label="Available balance" value={money(view.all.net)} icon={<Wallet className="size-4" />} sub="All-time income minus expenses" />
+            <Stat label="Available balance" value={<CountUp value={view.all.net} format={(n) => money(n)} />} icon={<Wallet className="size-4" />} sub="All-time income minus expenses" />
           </div>
 
           <div className="grid gap-3 lg:grid-cols-5">

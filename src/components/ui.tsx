@@ -16,7 +16,7 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md"; loading?: boolean }) {
   const v: Record<Variant, string> = {
-    primary: "bg-accent text-accent-fg hover:opacity-90 dark:shadow-[0_0_20px_-4px_rgba(34,211,238,0.7)]",
+    primary: "hud-shine bg-accent text-accent-fg hover:opacity-90 active:scale-[0.98] dark:shadow-[0_0_20px_-4px_rgba(34,211,238,0.7)]",
     secondary: "bg-surface border border-border text-text hover:bg-surface-2",
     ghost: "text-muted hover:text-text hover:bg-surface-2",
     danger: "bg-expense text-white hover:opacity-90",
@@ -89,7 +89,7 @@ export function Progress({ value, tone = "accent", className }: { value: number;
   const c = { accent: "bg-accent", income: "bg-income", expense: "bg-expense", warn: "bg-warn" }[tone];
   return (
     <div className={cx("h-2 w-full overflow-hidden rounded-full bg-surface-2", className)} role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={cx("h-full rounded-full transition-all", c)} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      <div className={cx("hud-fill h-full rounded-full transition-all", c)} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );
 }

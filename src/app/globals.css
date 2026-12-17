@@ -127,3 +127,90 @@ body > * { position: relative; z-index: 1; }
 @keyframes hud-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .hud-pulse { animation: hud-pulse 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .hud-ring, .hud-pulse { animation: none; } }
+
+/* ---------- Motion (all disabled for prefers-reduced-motion) ---------- */
+@keyframes hud-grid-drift { to { background-position: 44px 44px, 44px 44px; } }
+.dark body::before { animation: hud-grid-drift 18s linear infinite; }
+
+/* slow scanline sweeping down the screen */
+@keyframes hud-scan { 0% { transform: translateY(-20vh); } 100% { transform: translateY(120vh); } }
+.dark body::after {
+  content: "";
+  position: fixed;
+  left: 0; right: 0; top: 0;
+  height: 26vh;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(to bottom, transparent, rgba(34, 211, 238, 0.018) 60%, rgba(34, 211, 238, 0.05) 96%, rgba(34, 211, 238, 0.09) 99.5%, transparent);
+  animation: hud-scan 12s linear infinite;
+  will-change: transform;
+}
+
+/* card entrance: fade + rise, staggered by --i */
+@keyframes hud-enter { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+.hud-card { animation: hud-enter 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+
+/* stagger index from position */
+:where(.grid, .space-y-6, .hud-stagger) > :nth-child(1) { --i: 0; }
+:where(.grid, .space-y-6, .hud-stagger) > :nth-child(2) { --i: 1; }
+:where(.grid, .space-y-6, .hud-stagger) > :nth-child(3) { --i: 2; }
+:where(.grid, .space-y-6, .hud-stagger) > :nth-child(4) { --i: 3; }
+:where(.grid, .space-y-6, .hud-stagger) > :nth-child(5) { --i: 4; }
+:where(.grid, .space-y-6, .hud-stagger) > :nth-child(6) { --i: 5; }
+:where(.grid, .space-y-6, .hud-stagger) > :nth-child(7) { --i: 6; }
+:where(.grid, .space-y-6, .hud-stagger) > :nth-child(8) { --i: 7; }
+:where(.grid, .space-y-6, .hud-stagger) > :nth-child(9) { --i: 8; }
+:where(.grid, .space-y-6, .hud-stagger) > :nth-child(10) { --i: 9; }
+
+/* hover: glow + brighter brackets + a light sweep across the border */
+.hud-card { transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.25s ease; }
+@media (hover: hover) {
+  .dark .hud-card:hover { border-color: rgba(34, 211, 238, 0.45); box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.18), 0 0 28px -6px rgba(34, 211, 238, 0.45); }
+  .dark .hud-card:hover::before, .dark .hud-card:hover::after { border-color: rgba(34, 211, 238, 1); width: 22px; height: 22px; }
+}
+.dark .hud-card::before, .dark .hud-card::after { transition: width 0.25s ease, height 0.25s ease, border-color 0.25s ease; }
+
+/* page content fade-in on navigation */
+@keyframes hud-page { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.hud-page { animation: hud-page 0.35s ease-out both; }
+
+/* text "boot" reveal */
+@keyframes hud-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.hud-type { animation: hud-type 0.9s steps(24, end) both; }
+@keyframes hud-blink { 50% { opacity: 0; } }
+.hud-caret::after { content: "_"; margin-left: 2px; color: var(--accent); animation: hud-blink 1s steps(1) infinite; }
+
+/* glowing primary buttons */
+@keyframes hud-shine { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
+.hud-shine { position: relative; overflow: hidden; isolation: isolate; }
+.hud-shine::after {
+  content: ""; position: absolute; inset: 0; width: 40%; z-index: -1;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+}
+@media (hover: hover) { .hud-shine:hover::after { animation: hud-shine 0.8s ease; } }
+
+/* big reactor used on landing + auth screens */
+@keyframes hud-spin-rev { to { transform: rotate(-360deg); } }
+.hud-r1 { animation: hud-spin 22s linear infinite; transform-origin: 50% 50%; transform-box: fill-box; }
+.hud-r2 { animation: hud-spin-rev 14s linear infinite; transform-origin: 50% 50%; transform-box: fill-box; }
+.hud-r3 { animation: hud-spin 8s linear infinite; transform-origin: 50% 50%; transform-box: fill-box; }
+@keyframes hud-core { 0%, 100% { opacity: 0.55; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1.04); } }
+.hud-core { animation: hud-core 3.2s ease-in-out infinite; transform-origin: 50% 50%; transform-box: fill-box; }
+@keyframes hud-sweep { to { transform: rotate(360deg); } }
+.hud-sweep { animation: hud-sweep 4s linear infinite; transform-origin: 50% 50%; transform-box: view-box; }
+
+/* floating data particles */
+@keyframes hud-float { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: translateY(-60vh); opacity: 0; } }
+.hud-particle { position: absolute; bottom: -10px; width: 2px; height: 2px; border-radius: 9999px; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: hud-float linear infinite; }
+
+/* progress bars fill in */
+@keyframes hud-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.hud-fill { transform-origin: left center; animation: hud-fill 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: 0.15s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dark body::before, .dark body::after, .hud-card, .hud-page, .hud-type, .hud-caret::after, .hud-shine::after,
+  .hud-r1, .hud-r2, .hud-r3, .hud-core, .hud-sweep, .hud-particle, .hud-fill { animation: none !important; }
+  .dark body::after { display: none; }
+  .hud-particle { display: none; }
+}

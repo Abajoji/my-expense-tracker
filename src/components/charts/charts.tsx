@@ -92,7 +92,7 @@ export function CategoryDonut({ data, height = 220 }: { data: CategorySlice[]; h
       <div className="relative aspect-square w-full max-w-[220px]" style={{ maxHeight: height }}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
-            <Pie data={slices} dataKey="value" nameKey="name" innerRadius="70%" outerRadius="100%" paddingAngle={slices.length > 1 ? 1.5 : 0} stroke={slices.length > 1 ? "var(--surface)" : "none"} strokeWidth={2} isAnimationActive={false}>
+            <Pie data={slices} dataKey="value" nameKey="name" innerRadius="70%" outerRadius="100%" paddingAngle={slices.length > 1 ? 1.5 : 0} stroke={slices.length > 1 ? "var(--surface)" : "none"} strokeWidth={2} animationDuration={900} animationBegin={150}>
               {slices.map((s) => <Cell key={s.id ?? "none"} fill={s.color} />)}
             </Pie>
             <Tooltip content={<TooltipBox />} />
