@@ -10,6 +10,7 @@ import { cx, Spinner } from "./ui";
 import { useApp } from "./app-context";
 import { TransactionModal } from "./transaction-form";
 import { AssistantButton } from "./assistant";
+import { SafeBoundary } from "./safe-boundary";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -137,8 +138,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <AssistantButton />
-      <TransactionModal open={addState.open} onClose={closeAdd} defaultType={addState.type} />
+      <SafeBoundary fallback={null}><AssistantButton /></SafeBoundary>
+      <SafeBoundary fallback={null}><TransactionModal open={addState.open} onClose={closeAdd} defaultType={addState.type} /></SafeBoundary>
     </div>
   );
 }

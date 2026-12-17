@@ -1,0 +1,75 @@
+const { chromium } = require('playwright');
+const BASE = 'http://localhost:3200';
+const b64u = (s) => Buffer.from(s).toString('base64url');
+const now = Math.floor(Date.now() / 1000);
+const jwt = [b64u(JSON.stringify({ alg: 'HS256', typ: 'JWT' })), b64u(JSON.stringify({ sub: '11111111-1111-4111-8111-111111111111', exp: now + 36000, iat: now, role: 'authenticated', aud: 'authenticated', email: 'test@example.test', session_id: 's1' })), 'sig'].join('.');
+const session = { access_token: jwt, refresh_token: 'r', expires_at: now + 36000, expires_in: 36000, token_type: 'bearer', user: { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'test@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01' } };
+const cookieVal = 'base64-' + b64u(JSON.stringify(session));
+const problems = [];
+(async () => {
+  const b = await chromium.launch();
+  for (const dataset of (process.argv[2] || 'empty,full').split(',')) {
+    await fetch('http://localhost:54329/__dataset?d=' + dataset);
+    for (const vp of [{ width: 390, height: 844, n: 'm' }, { width: 1280, height: 900, n: 'd' }]) {
+      const ctx = await b.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: 'dark' });
+      await ctx.addCookies([{ name: 'sb-localhost-auth-token', value: cookieVal, domain: 'localhost', path: '/' }]);
+      const p = await ctx.newPage();
+      let where = '';
+      p.on('pageerror', (e) => problems.push(`[${dataset}/${vp.n}] ${where} PAGEERROR ${e.message.slice(0, 300)}`));
+      p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource.*(sign|storage)/.test(m.text())) problems.push(`[${dataset}/${vp.n}] ${where} CONSOLE ${m.text().slice(0, 300)}`); });
+      const check = async (label) => {
+        where = label;
+        await p.waitForTimeout(900);
+        const txt = await p.evaluate(() => document.body.innerText);
+        if (/couldn.t load|didn.t load properly|Application error|Unhandled Runtime/i.test(txt)) problems.push(`[${dataset}/${vp.n}] ${label} ERROR SCREEN`);
+        if (/couldn.t be drawn/.test(txt)) problems.push(`[${dataset}/${vp.n}] ${label} CHART FALLBACK`);
+        if (/NaN|undefined|Infinity|\[object Object\]/.test(txt)) problems.push(`[${dataset}/${vp.n}] ${label} BAD TEXT: ${(txt.match(/.{0,40}(NaN|undefined|Infinity|\[object Object\]).{0,40}/) || [''])[0]}`);
+        const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (overflow > 2) problems.push(`[${dataset}/${vp.n}] ${label} HORIZONTAL OVERFLOW ${overflow}px`);
+        await p.screenshot({ path: `/tmp/sw-${dataset}-${vp.n}-${label.replace(/\W+/g, '_')}.png`, fullPage: true });
+      };
+      const go = async (path) => { where = path; await p.goto(BASE + path, { waitUntil: 'networkidle' }); await check(path); };
+      const tryClick = async (sel, label) => { try { await p.locator(sel).first().click({ timeout: 2500 }); await check(label); } catch (e) { problems.push(`[${dataset}/${vp.n}] could not click ${label}: ${e.message.split('\n')[0]}`); } };
+      const esc = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(300); };
+
+      await go('/dashboard');
+      for (const per of ['Today', 'This week', 'This year']) { try { await p.getByRole('button', { name: per, exact: true }).first().click({ timeout: 1500 }); await check('/dashboard ' + per); } catch {} }
+      await p.mouse.click(5, 300); await p.keyboard.press('n'); await check('add modal (N)'); 
+      await p.getByLabel(/Amount/).fill('12.50').catch(() => {});
+      await p.locator('input[list="tx-history"]').fill('Groceries').catch(() => {});
+      await check('add modal filled');
+      await esc();
+      await tryClick('button[aria-label="Ask the assistant"]', 'assistant open');
+      for (const q of ['Where did I spend the most last month?', 'Any unusual spending?', 'When will I reach my savings goal?', 'xyz nonsense ???']) {
+        await p.getByLabel('Ask a question').fill(q); await p.keyboard.press('Enter'); await p.waitForTimeout(1200); await check('assistant: ' + q);
+      }
+      await tryClick('button[aria-label="Close assistant"]', 'assistant close');
+      await go('/transactions');
+      if (dataset === 'full') { await tryClick('li button.text-left', 'edit transaction'); await esc(); }
+      await go('/insights');
+      for (const t of ['Categories', 'Budget vs actual', 'Monthly summary']) { await tryClick(`button:has-text("${t}")`, 'insights ' + t); }
+      await tryClick('button[aria-label="Previous month"]', 'insights prev month');
+      await go('/budgets');
+      await go('/goals');
+      await tryClick('button:has-text("New goal"), button:has-text("Create goal")', 'new goal'); await esc();
+      await go('/recurring');
+      await go('/payoff');
+      await tryClick('button:has-text("Add debt")', 'add debt'); await esc();
+      if (dataset === 'full') { await p.getByPlaceholder('0.00').first().fill('abc'); await p.locator('body').click({ position: { x: 5, y: 5 } }); await check('payoff bad extra'); }
+      await go('/reports');
+      for (const t of ['Quarterly', 'Annual', 'Monthly']) { try { await p.getByRole('button', { name: t, exact: true }).first().click({ timeout: 1500 }); await check('reports ' + t); } catch {} }
+      await go('/categories');
+      await go('/settings');
+      await go('/does-not-exist');
+      await ctx.close();
+    }
+  }
+  // signed-out pages
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  let where = '';
+  p.on('pageerror', (e) => problems.push(`[anon] ${where} PAGEERROR ${e.message.slice(0, 300)}`));
+  for (const path of ['/', '/login', '/signup', '/forgot-password', '/reset-password', '/login?error=x&notice=y', '/dashboard']) { where = path; await p.goto(BASE + path, { waitUntil: 'networkidle' }); await p.waitForTimeout(500); const txt = await p.evaluate(() => document.body.innerText); if (/couldn.t load|didn.t load properly/i.test(txt)) problems.push(`[anon] ${path} ERROR SCREEN`); const o = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (o > 2) problems.push(`[anon] ${path} OVERFLOW ${o}`); }
+  await b.close();
+  console.log(problems.length ? [...new Set(problems)].join('\n') : 'NO PROBLEMS');
+})();

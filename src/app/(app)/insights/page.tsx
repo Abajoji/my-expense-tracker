@@ -67,10 +67,10 @@ export default function InsightsPage() {
         <div className="space-y-6">
           {summary.partial && <p className="text-xs text-muted">This month so far, compared with the whole of {summary.prevLabel}.</p>}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Card className="p-4"><div className="text-xs text-muted">Income</div><div className="mt-2 text-xl font-semibold tabular text-income">{money(summary.current.income)}</div><div className="mt-1"><Delta pct={summary.incomeChange} goodWhenUp /></div></Card>
-            <Card className="p-4"><div className="text-xs text-muted">Spending</div><div className="mt-2 text-xl font-semibold tabular text-expense">{money(summary.current.expense)}</div><div className="mt-1"><Delta pct={summary.expenseChange} goodWhenUp={false} /></div></Card>
-            <Card className="p-4"><div className="text-xs text-muted">Saved</div><div className="mt-2 text-xl font-semibold tabular">{money(summary.current.net, { sign: true })}</div><div className="mt-1 text-xs text-muted">{summary.savingsRate === null ? "No income recorded" : `${Math.round(summary.savingsRate)}% of income`}</div></Card>
-            <Card className="p-4"><div className="text-xs text-muted">Average per day</div><div className="mt-2 text-xl font-semibold tabular">{money(summary.perDay)}</div><div className="mt-1 text-xs text-muted">{summary.count} transactions</div></Card>
+            <Card className="p-4"><div className="text-xs text-muted">Income</div><div className="mt-2 truncate text-lg sm:text-xl font-semibold tabular text-income">{money(summary.current.income)}</div><div className="mt-1"><Delta pct={summary.incomeChange} goodWhenUp /></div></Card>
+            <Card className="p-4"><div className="text-xs text-muted">Spending</div><div className="mt-2 truncate text-lg sm:text-xl font-semibold tabular text-expense">{money(summary.current.expense)}</div><div className="mt-1"><Delta pct={summary.expenseChange} goodWhenUp={false} /></div></Card>
+            <Card className="p-4"><div className="text-xs text-muted">Saved</div><div className="mt-2 truncate text-lg sm:text-xl font-semibold tabular">{money(summary.current.net, { sign: true })}</div><div className="mt-1 text-xs text-muted">{summary.savingsRate === null ? "No income recorded" : `${Math.round(summary.savingsRate)}% of income`}</div></Card>
+            <Card className="p-4"><div className="text-xs text-muted">Average per day</div><div className="mt-2 truncate text-lg sm:text-xl font-semibold tabular">{money(summary.perDay)}</div><div className="mt-1 text-xs text-muted">{summary.count} transactions</div></Card>
           </div>
           <div className="grid gap-3 lg:grid-cols-2">
             <Card>
@@ -81,8 +81,9 @@ export default function InsightsPage() {
                     <li key={c.id || "none"} className="flex items-center gap-3 py-3 text-sm">
                       <span className="size-2.5 shrink-0 rounded-sm" style={{ background: c.color }} />
                       <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                      <span className="shrink-0 text-xs text-muted tabular">{money(c.previous)} → <b className="text-text">{money(c.current)}</b></span>
-                      <span className={`w-24 shrink-0 text-right text-xs font-medium tabular ${c.delta > 0 ? "text-expense" : c.delta < 0 ? "text-income" : "text-muted"}`}>{c.delta === 0 ? "no change" : money(c.delta, { sign: true })}</span>
+                      <span className="hidden shrink-0 text-xs text-muted tabular sm:inline">{money(c.previous)} → <b className="text-text">{money(c.current)}</b></span>
+                      <span className="shrink-0 text-xs font-medium tabular sm:hidden">{money(c.current)}</span>
+                      <span className={`shrink-0 text-right text-xs font-medium tabular sm:w-24 ${c.delta > 0 ? "text-expense" : c.delta < 0 ? "text-income" : "text-muted"}`}>{c.delta === 0 ? "no change" : money(c.delta, { sign: true })}</span>
                     </li>
                   ))}
                 </ul>

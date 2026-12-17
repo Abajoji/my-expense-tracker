@@ -14,9 +14,13 @@ function inMonth(txs: Transaction[], month: Date) {
   return txs.filter((t) => t.transaction_date >= from && t.transaction_date <= to);
 }
 
-function spendByCat(txs: Transaction[]) {
+function spendByCat(txs: Transaction[], known?: Set<string>) {
   const m = new Map<string, number>();
-  for (const t of txs) if (t.type === "expense") m.set(t.category_id ?? "", (m.get(t.category_id ?? "") ?? 0) + Number(t.amount));
+  for (const t of txs) {
+    if (t.type !== "expense") continue;
+    const k = t.category_id && (!known || known.has(t.category_id)) ? t.category_id : "";
+    m.set(k, (m.get(k) ?? 0) + Number(t.amount));
+  }
   return m;
 }
 
@@ -30,8 +34,9 @@ export function monthSummary(txs: Transaction[], categories: Category[], month: 
   const t = totals(cur);
   const p = totals(prev);
   const cat = new Map(categories.map((c) => [c.id, c]));
-  const a = spendByCat(cur);
-  const b = spendByCat(prev);
+  const known = new Set(categories.map((c) => c.id));
+  const a = spendByCat(cur, known);
+  const b = spendByCat(prev, known);
   const changes: CategoryChange[] = [...new Set([...a.keys(), ...b.keys()])].map((id) => {
     const c = id ? cat.get(id) : undefined;
     const current = cents(a.get(id) ?? 0);
@@ -64,7 +69,8 @@ export interface CategoryTrend {
 /** Spending per category for the `months` months ending with `endMonth` (inclusive). */
 export function categoryAnalysis(txs: Transaction[], categories: Category[], endMonth: Date, months = 6) {
   const keys = Array.from({ length: months }, (_, i) => subMonths(endMonth, months - 1 - i));
-  const perMonth = keys.map((m) => spendByCat(inMonth(txs, m)));
+  const known = new Set(categories.map((c) => c.id));
+  const perMonth = keys.map((m) => spendByCat(inMonth(txs, m), known));
   const cat = new Map(categories.map((c) => [c.id, c]));
   const ids = new Set(perMonth.flatMap((m) => [...m.keys()]));
   const grand = perMonth.reduce((s, m) => s + [...m.values()].reduce((a, b) => a + b, 0), 0);
@@ -93,7 +99,7 @@ export function budgetVsActual(budgets: Budget[], txs: Transaction[], categories
   const rows = st.filter((s) => s.budget.category_id !== null).sort((a, b) => b.percent - a.percent);
   const budgeted = new Set(rows.map((r) => r.budget.category_id));
   const cat = new Map(categories.map((c) => [c.id, c]));
-  const unbudgeted = [...spendByCat(cur).entries()]
+  const unbudgeted = [...spendByCat(cur, new Set(categories.map((c) => c.id))).entries()]
     .filter(([id]) => !budgeted.has(id || null))
     .map(([id, v]) => ({ id, name: (id && cat.get(id)?.name) || UNCAT.name, color: (id && cat.get(id)?.color) || UNCAT.color, spent: cents(v) }))
     .sort((a, b) => b.spent - a.spent);

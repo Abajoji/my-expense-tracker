@@ -214,3 +214,6 @@ body > * { position: relative; z-index: 1; }
   .dark body::after { display: none; }
   .hud-particle { display: none; }
 }
+
+/* Grid/flex items default to min-width:auto, so very long text could push a card wider than the screen. */
+.hud-card { min-width: 0; }

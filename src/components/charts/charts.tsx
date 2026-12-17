@@ -4,6 +4,8 @@ import {
 } from "recharts";
 import type { CategorySlice } from "@/lib/calc";
 import { useApp } from "../app-context";
+import { SafeBoundary } from "../safe-boundary";
+import type { ComponentProps, FC } from "react";
 
 const AXIS = { stroke: "var(--muted)", fontSize: 11, tickLine: false, axisLine: false } as const;
 
@@ -36,7 +38,7 @@ function Legend({ items }: { items: { label: string; color: string }[] }) {
   );
 }
 
-export function IncomeExpenseBars({ data, height = 240 }: { data: { label: string; income: number; expense: number }[]; height?: number }) {
+function IncomeExpenseBarsInner({ data, height = 240 }: { data: { label: string; income: number; expense: number }[]; height?: number }) {
   const { money } = useApp();
   return (
     <div className="space-y-3">
@@ -55,7 +57,7 @@ export function IncomeExpenseBars({ data, height = 240 }: { data: { label: strin
   );
 }
 
-export function TrendArea({ data, dataKey = "expense", name = "Spending", color = "var(--accent)", height = 220 }: { data: Record<string, string | number>[]; dataKey?: string; name?: string; color?: string; height?: number }) {
+function TrendAreaInner({ data, dataKey = "expense", name = "Spending", color = "var(--accent)", height = 220 }: { data: Record<string, string | number>[]; dataKey?: string; name?: string; color?: string; height?: number }) {
   const { money } = useApp();
   const gid = `grad-${dataKey}`;
   return (
@@ -77,7 +79,7 @@ export function TrendArea({ data, dataKey = "expense", name = "Spending", color 
   );
 }
 
-export function CategoryDonut({ data, height = 220 }: { data: CategorySlice[]; height?: number }) {
+function CategoryDonutInner({ data, height = 220 }: { data: CategorySlice[]; height?: number }) {
   const { money } = useApp();
   const total = data.reduce((s, d) => s + d.value, 0);
   // Keep the top 7 categories and fold the rest into "Other".
@@ -117,7 +119,7 @@ export function CategoryDonut({ data, height = 220 }: { data: CategorySlice[]; h
   );
 }
 
-export function SimpleBars({ data, dataKey, name, color = "var(--accent)", height = 220 }: { data: Record<string, string | number>[]; dataKey: string; name: string; color?: string; height?: number }) {
+function SimpleBarsInner({ data, dataKey, name, color = "var(--accent)", height = 220 }: { data: Record<string, string | number>[]; dataKey: string; name: string; color?: string; height?: number }) {
   const { money } = useApp();
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -133,7 +135,7 @@ export function SimpleBars({ data, dataKey, name, color = "var(--accent)", heigh
 }
 
 /** Stacked monthly spending for the top categories (others folded into "All other"). */
-export function StackedCategoryBars({ labels, rows, height = 260 }: { labels: string[]; rows: { id: string; name: string; color: string; series: number[] }[]; height?: number }) {
+function StackedCategoryBarsInner({ labels, rows, height = 260 }: { labels: string[]; rows: { id: string; name: string; color: string; series: number[] }[]; height?: number }) {
   const { money } = useApp();
   const top = rows.slice(0, 5);
   const rest = rows.slice(5);
@@ -158,3 +160,14 @@ export function StackedCategoryBars({ labels, rows, height = 260 }: { labels: st
     </div>
   );
 }
+
+/** Each chart is isolated so a rendering problem shows a small notice instead of crashing the page. */
+function guard<P extends object>(C: FC<P>): FC<P> {
+  const G = (props: P) => <SafeBoundary fallback={<p className="py-10 text-center text-sm text-muted">This chart couldn&apos;t be drawn.</p>}><C {...props} /></SafeBoundary>;
+  return G;
+}
+export const IncomeExpenseBars = guard(IncomeExpenseBarsInner as FC<ComponentProps<typeof IncomeExpenseBarsInner>>);
+export const TrendArea = guard(TrendAreaInner as FC<ComponentProps<typeof TrendAreaInner>>);
+export const CategoryDonut = guard(CategoryDonutInner as FC<ComponentProps<typeof CategoryDonutInner>>);
+export const SimpleBars = guard(SimpleBarsInner as FC<ComponentProps<typeof SimpleBarsInner>>);
+export const StackedCategoryBars = guard(StackedCategoryBarsInner as FC<ComponentProps<typeof StackedCategoryBarsInner>>);

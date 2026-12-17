@@ -21,12 +21,14 @@ export interface CategorySlice {
 }
 
 export function byCategory(txs: Transaction[], categories: Category[], type: "expense" | "income" = "expense"): CategorySlice[] {
+  const catById = new Map(categories.map((c) => [c.id, c]));
   const map = new Map<string | null, number>();
   for (const t of txs) {
     if (t.type !== type) continue;
-    map.set(t.category_id, (map.get(t.category_id) ?? 0) + Number(t.amount));
+    // Unknown (e.g. just-deleted) categories are grouped with Uncategorized.
+    const key = t.category_id && catById.has(t.category_id) ? t.category_id : null;
+    map.set(key, (map.get(key) ?? 0) + Number(t.amount));
   }
-  const catById = new Map(categories.map((c) => [c.id, c]));
   return [...map.entries()]
     .map(([id, value]) => {
       const c = id ? catById.get(id) : undefined;

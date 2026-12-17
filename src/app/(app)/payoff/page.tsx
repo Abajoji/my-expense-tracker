@@ -133,10 +133,10 @@ export default function PayoffPage() {
           )}
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Card className="p-4"><div className="text-xs text-muted">Debt-free</div><div className="mt-2 text-xl font-semibold tabular">{plan.months === null ? "Not reachable" : monthDate(plan.months)}</div><div className="mt-1 text-xs text-muted">{plan.months === null ? "Increase payments" : durationLabel(plan.months)}</div></Card>
-            <Card className="p-4"><div className="text-xs text-muted">Total owed now</div><div className="mt-2 text-xl font-semibold tabular">{money(totalBalance)}</div><div className="mt-1 text-xs text-muted">{debts.length} {debts.length === 1 ? "debt" : "debts"}</div></Card>
-            <Card className="p-4"><div className="text-xs text-muted">Monthly payment</div><div className="mt-2 text-xl font-semibold tabular">{money(plan.monthlyBudget)}</div><div className="mt-1 text-xs text-muted">Minimums + extra</div></Card>
-            <Card className="p-4"><div className="text-xs text-muted">Interest you&apos;ll pay</div><div className="mt-2 text-xl font-semibold tabular text-expense">{plan.months === null ? "—" : money(plan.totalInterest)}</div><div className="mt-1 text-xs text-muted">{saved === null ? "Minimums alone never clear it" : saved > 0 ? `${money(saved)} less than minimums only` : "Same as minimums only"}</div></Card>
+            <Card className="p-4"><div className="text-xs text-muted">Debt-free</div><div className="mt-2 truncate text-lg sm:text-xl font-semibold tabular">{plan.months === null ? "Not reachable" : monthDate(plan.months)}</div><div className="mt-1 text-xs text-muted">{plan.months === null ? "Increase payments" : durationLabel(plan.months)}</div></Card>
+            <Card className="p-4"><div className="text-xs text-muted">Total owed now</div><div className="mt-2 truncate text-lg sm:text-xl font-semibold tabular">{money(totalBalance)}</div><div className="mt-1 text-xs text-muted">{debts.length} {debts.length === 1 ? "debt" : "debts"}</div></Card>
+            <Card className="p-4"><div className="text-xs text-muted">Monthly payment</div><div className="mt-2 truncate text-lg sm:text-xl font-semibold tabular">{money(plan.monthlyBudget)}</div><div className="mt-1 text-xs text-muted">Minimums + extra</div></Card>
+            <Card className="p-4"><div className="text-xs text-muted">Interest you&apos;ll pay</div><div className="mt-2 truncate text-lg sm:text-xl font-semibold tabular text-expense">{plan.months === null ? "—" : money(plan.totalInterest)}</div><div className="mt-1 text-xs text-muted">{saved === null ? "Minimums alone never clear it" : saved > 0 ? `${money(saved)} less than minimums only` : "Same as minimums only"}</div></Card>
           </div>
 
           {otherBetter && (

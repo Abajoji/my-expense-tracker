@@ -127,6 +127,18 @@ See [docs/DATABASE.md](docs/DATABASE.md). To set up a new Supabase project, run 
 | Production deployment | Fetched live URL | 200 OK; `/dashboard` redirects to `/login` when signed out; manifest, service worker and security headers served |
 | Registration + email verification, password reset email, iPhone install, Windows install, multi-device sync | Needs a real inbox and devices | To be confirmed by the owner (see limitations) |
 
+### UI crash sweep
+
+`tests/mock-supabase.mjs` is a tiny fake Supabase (auth, tables, storage) with an empty and a full test dataset, including edge cases such as huge amounts, 200-character descriptions, deleted categories and an unpayable debt. To run the sweep:
+
+```
+node tests/mock-supabase.mjs &
+NEXT_PUBLIC_SUPABASE_URL=http://localhost:54329 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=x npx next build && NEXT_PUBLIC_SUPABASE_URL=http://localhost:54329 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=x npx next start -p 3200 &
+node tests/ui-sweep.cjs
+```
+
+It visits every page and opens the main dialogs and the assistant on phone and desktop sizes. It reports crashes, error screens, NaN/undefined text and horizontal overflow. Result on 2026-12-17: no problems found.
+
 ## Known limitations
 
 * **Auth emails** use Supabase's built-in mailer, which is rate-limited (a few emails per hour) on the free plan. For more volume, add a free SMTP provider in Supabase → Auth → SMTP.
