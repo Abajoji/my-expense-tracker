@@ -84,29 +84,32 @@ export function CategoryDonut({ data, height = 220 }: { data: CategorySlice[]; h
   const top = data.slice(0, 7);
   const rest = data.slice(7).reduce((s, d) => s + d.value, 0);
   const slices = rest > 0 ? [...top, { id: "__other", name: "All other", color: "#94a3b8", value: rest }] : top;
+  const label = money(total, { compact: total >= 100000 });
+  // Shrink the centre label for long amounts so it always fits inside the ring.
+  const labelSize = label.length > 11 ? "text-sm" : label.length > 8 ? "text-base" : "text-lg";
   return (
-    <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,200px)_1fr]">
-      <div className="relative">
-        <ResponsiveContainer width="100%" height={height}>
+    <div className="flex flex-col items-center gap-5">
+      <div className="relative aspect-square w-full max-w-[220px]" style={{ maxHeight: height }}>
+        <ResponsiveContainer width="100%" height="100%">
           <PieChart>
-            <Pie data={slices} dataKey="value" nameKey="name" innerRadius="64%" outerRadius="92%" paddingAngle={1.5} stroke="var(--surface)" strokeWidth={2}>
+            <Pie data={slices} dataKey="value" nameKey="name" innerRadius="70%" outerRadius="100%" paddingAngle={slices.length > 1 ? 1.5 : 0} stroke={slices.length > 1 ? "var(--surface)" : "none"} strokeWidth={2} isAnimationActive={false}>
               {slices.map((s) => <Cell key={s.id ?? "none"} fill={s.color} />)}
             </Pie>
             <Tooltip content={<TooltipBox />} />
           </PieChart>
         </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-xs text-muted">Total</span>
-          <span className="text-base font-semibold tabular">{money(total, { compact: total >= 100000 })}</span>
+        <div className="pointer-events-none absolute inset-[18%] flex flex-col items-center justify-center text-center">
+          <span className="hud-label text-[10px] text-muted">Total</span>
+          <span className={`${labelSize} max-w-full truncate font-semibold leading-tight tabular`}>{label}</span>
         </div>
       </div>
-      <ul className="space-y-2">
+      <ul className="w-full space-y-2">
         {slices.map((s) => (
           <li key={s.id ?? "none"} className="flex items-center gap-2 text-sm">
             <span className="size-2.5 shrink-0 rounded-sm" style={{ background: s.color }} />
-            <span className="truncate">{s.name}</span>
-            <span className="ml-auto tabular text-muted">{total ? Math.round((s.value / total) * 100) : 0}%</span>
-            <span className="w-24 text-right font-medium tabular">{money(s.value)}</span>
+            <span className="min-w-0 truncate">{s.name}</span>
+            <span className="ml-auto shrink-0 tabular text-muted">{total ? Math.round((s.value / total) * 100) : 0}%</span>
+            <span className="w-24 shrink-0 text-right font-medium tabular">{money(s.value)}</span>
           </li>
         ))}
       </ul>
