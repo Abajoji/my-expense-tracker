@@ -26,7 +26,7 @@ export default function SignupPage() {
     if (password !== confirm) return setError("Passwords don't match");
     if (name.trim().length > 80) return setError("Name is too long");
     setLoading(true);
-    const { error } = await createClient().auth.signUp({
+    const { data, error } = await createClient().auth.signUp({
       email: em.data,
       password,
       options: {
@@ -36,6 +36,10 @@ export default function SignupPage() {
     });
     setLoading(false);
     if (error) return setError(error.message);
+    // Supabase answers "success" without sending an email when the address already has an account.
+    if (data.user && (data.user.identities?.length ?? 0) === 0) {
+      return setError("This email already has an account, so no new email was sent. Log in instead, or use \u201cForgot password\u201d if you don't remember the password.");
+    }
     setSent(true);
   }
 
@@ -68,7 +72,7 @@ export default function SignupPage() {
       <Field label="Confirm password">
         <Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
       </Field>
-      {error && <Alert>{error}</Alert>}
+      {error && <Alert>{error}{/already has an account/.test(error) && <span className="mt-2 flex gap-4"><Link href="/login" className="font-medium underline">Log in</Link><Link href="/forgot-password" className="font-medium underline">Forgot password</Link></span>}</Alert>}
       <Button type="submit" className="w-full" loading={loading}>Create account</Button>
       <p className="text-center text-sm text-muted">
         Already have an account? <Link href="/login" className="font-medium text-accent">Log in</Link>

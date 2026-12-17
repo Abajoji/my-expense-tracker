@@ -12,6 +12,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState(params.get("error") ?? "");
   const [loading, setLoading] = useState(false);
   const notice = params.get("notice");
@@ -27,7 +28,7 @@ export function LoginForm() {
     setLoading(false);
     if (error) {
       return setError(
-        /confirm/i.test(error.message) ? "Please verify your email first. Check your inbox for the link." : "Incorrect email or password.",
+        /confirm/i.test(error.message) ? "Please verify your email first. Check your inbox for the link." : "Incorrect email or password. Check for typos (passwords are case-sensitive) or reset it below.",
       );
     }
     router.replace(safeNext(params.get("next")));
@@ -45,9 +46,12 @@ export function LoginForm() {
         <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       </Field>
       <Field label="Password">
-        <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <div className="relative">
+          <Input type={showPw ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required className="pr-16" />
+          <button type="button" onClick={() => setShowPw((v) => !v)} className="absolute inset-y-0 right-2 my-auto h-7 rounded-lg px-2 text-xs text-muted hover:text-text">{showPw ? "Hide" : "Show"}</button>
+        </div>
       </Field>
-      {error && <Alert>{error}</Alert>}
+      {error && <Alert>{error}{/Incorrect/.test(error) && <span className="mt-2 block"><Link href="/forgot-password" className="font-medium underline">Reset my password</Link></span>}</Alert>}
       <Button type="submit" className="w-full" loading={loading}>Log in</Button>
       <div className="flex justify-between text-sm">
         <Link href="/forgot-password" className="text-muted hover:text-text">Forgot password?</Link>
