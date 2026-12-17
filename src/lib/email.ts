@@ -19,5 +19,5 @@ export async function sendEmail(to: string, subject: string, html: string, text:
 }
 
 export function appUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "") || "https://my-expense-tracker-career-pilot20.vercel.app";
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "") || "https://my-expenses-hub.vercel.app";
 }

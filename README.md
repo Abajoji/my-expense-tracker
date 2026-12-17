@@ -3,7 +3,7 @@
 A private, installable personal finance app: income and expenses, categories, monthly budgets,
 savings goals, recurring schedules (confirmed manually), reports with CSV/Excel export, light/dark mode.
 
-* **Live app:** https://my-expense-tracker-career-pilot20.vercel.app
+* **Live app:** https://my-expenses-hub.vercel.app
 * **Stack:** Next.js 16 (App Router, TypeScript), Tailwind CSS 4, Recharts, Supabase (Postgres, Auth, RLS), Vercel
 * **No sample data, no ads, no bank connections, no paid APIs.** Everything is entered by the user.
 
@@ -85,14 +85,14 @@ See [docs/DATABASE.md](docs/DATABASE.md). To set up a new Supabase project, run 
 1. Vercel project `my-expense-tracker` (team CareerPilot) is linked to this GitHub repo; every push to `main` deploys to production.
 2. Environment variables above are set for Production, Preview and Development.
 3. Supabase → Authentication → URL Configuration:
-   * Site URL: `https://my-expense-tracker-career-pilot20.vercel.app`
-   * Redirect URLs: `https://my-expense-tracker-career-pilot20.vercel.app/**`, `http://localhost:3000/**`
+   * Site URL: `https://my-expenses-hub.vercel.app`
+   * Redirect URLs: `https://my-expenses-hub.vercel.app/**`, `http://localhost:3000/**`
    (add any custom domain here too if you attach one in Vercel).
 4. Vercel Authentication protects preview deployments only; production is public (the app itself requires login).
 
 ## Install on iPhone (Safari)
 
-1. Open https://my-expense-tracker-career-pilot20.vercel.app in **Safari** and log in.
+1. Open https://my-expenses-hub.vercel.app in **Safari** and log in.
 2. Tap the **Share** button (square with an up arrow).
 3. Scroll and tap **Add to Home Screen**, then **Add**.
 4. Launch **My Expenses** from the home screen. It opens full-screen like a native app and stays signed in.
