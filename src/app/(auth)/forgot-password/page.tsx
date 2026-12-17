@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
     });
     setLoading(false);
     if (error && !/rate/i.test(error.message)) return setError(error.message);
-    if (error) return setError("Too many requests. Please wait a minute and try again.");
+    if (error) return setError("Our email service is busy right now, so the reset email couldn't be sent. Please try again in about an hour.");
     setSent(true);
   }
 

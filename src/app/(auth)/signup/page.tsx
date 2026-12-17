@@ -35,7 +35,10 @@ export default function SignupPage() {
       },
     });
     setLoading(false);
-    if (error) return setError(error.message);
+    if (error) {
+      if (/rate limit/i.test(error.message)) return setError("Our email service is busy right now, so the verification email couldn't be sent. Please try again in about an hour.");
+      return setError(error.message);
+    }
     // Supabase answers "success" without sending an email when the address already has an account.
     if (data.user && (data.user.identities?.length ?? 0) === 0) {
       return setError("This email already has an account, so no new email was sent. Log in instead, or use \u201cForgot password\u201d if you don't remember the password.");
