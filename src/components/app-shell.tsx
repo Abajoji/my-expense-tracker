@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
+import { Logo } from "@/components/logo";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, ArrowLeftRight, Tags, PiggyBank, Target, Repeat, BarChart3, Settings, Plus, LogOut, Wallet, MoreHorizontal,
+  LayoutDashboard, ArrowLeftRight, Tags, PiggyBank, Target, Repeat, BarChart3, Settings, Plus, LogOut, MoreHorizontal,
 } from "lucide-react";
 import { cx, Spinner } from "./ui";
 import { useApp } from "./app-context";
 import { TransactionModal } from "./transaction-form";
+import { AssistantButton } from "./assistant";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -31,10 +33,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-surface lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-surface backdrop-blur-xl lg:flex">
         <div className="flex h-16 items-center gap-2 px-5">
-          <div className="grid size-8 place-items-center rounded-xl bg-accent text-accent-fg"><Wallet className="size-4" /></div>
-          <span className="font-semibold tracking-tight">My Expenses</span>
+          <Logo />
+          <span className="hud-label text-[12px] font-semibold text-text">My Expenses</span>
         </div>
         <div className="px-3">
           <button onClick={() => openAdd("expense")} className="mb-4 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-medium text-accent-fg hover:opacity-90">
@@ -48,7 +50,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               href={href}
               className={cx(
                 "flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition",
-                active(href) ? "bg-surface-2 font-medium text-text" : "text-muted hover:bg-surface-2 hover:text-text",
+                active(href) ? "bg-surface-2 font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]" : "text-muted hover:bg-surface-2 hover:text-text",
               )}
             >
               <Icon className="size-4" /> {label}
@@ -69,7 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-20 border-b border-border bg-surface/85 backdrop-blur-xl pt-safe lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
           <div className="flex items-center gap-2">
-            <div className="grid size-7 place-items-center rounded-lg bg-accent text-accent-fg"><Wallet className="size-3.5" /></div>
+            <Logo />
             <span className="font-semibold tracking-tight">{NAV.find((n) => active(n.href))?.label ?? "My Expenses"}</span>
           </div>
         </div>
@@ -120,6 +122,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      <AssistantButton />
       <TransactionModal open={addState.open} onClose={closeAdd} defaultType={addState.type} />
     </div>
   );

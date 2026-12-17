@@ -16,7 +16,7 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md"; loading?: boolean }) {
   const v: Record<Variant, string> = {
-    primary: "bg-accent text-accent-fg hover:opacity-90",
+    primary: "bg-accent text-accent-fg hover:opacity-90 dark:shadow-[0_0_20px_-4px_rgba(34,211,238,0.7)]",
     secondary: "bg-surface border border-border text-text hover:bg-surface-2",
     ghost: "text-muted hover:text-text hover:bg-surface-2",
     danger: "bg-expense text-white hover:opacity-90",
@@ -67,7 +67,7 @@ export function Field({ label, hint, error, children, className }: { label: stri
 
 export function Card({ className, children, ...props }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx("rounded-2xl border border-border bg-surface", className)} {...props}>
+    <div className={cx("hud-card relative rounded-2xl border border-border bg-surface", className)} {...props}>
       {children}
     </div>
   );
@@ -77,7 +77,7 @@ export function CardHeader({ title, subtitle, action }: { title: string; subtitl
   return (
     <div className="flex items-start justify-between gap-3 px-5 pt-5">
       <div>
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="hud-label font-semibold text-accent">{title}</h3>
         {subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}
       </div>
       {action}
@@ -124,7 +124,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="hud-glow-text text-2xl font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -174,14 +174,14 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby={id}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <div ref={ref} className="relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-border bg-surface shadow-2xl pb-safe">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface dark:bg-[#06121a] px-5 py-4">
           <h2 id={id} className="text-base font-semibold">{title}</h2>
           <button onClick={onClose} className="rounded-lg p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label="Close">
             <X className="size-5" />
           </button>
         </div>
         <div className="px-5 py-4">{children}</div>
-        {footer && <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-surface px-5 py-3">{footer}</div>}
+        {footer && <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-surface dark:bg-[#06121a] px-5 py-3">{footer}</div>}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CheckCircle2, Pencil, Plus, Target, Trash2, CalendarClock } from "lucide-react";
 import { useApp } from "@/components/app-context";
 import { useToast } from "@/components/toast";
@@ -9,6 +9,8 @@ import { createClient } from "@/lib/supabase/client";
 import { goalSchema, firstError } from "@/lib/validation";
 import { errorMessage } from "@/lib/data";
 import { goalStats } from "@/lib/calc";
+import { goalForecast, savingsTrend } from "@/lib/forecast";
+import { GoalForecastBlock, SavingsPaceCard } from "@/components/savings-pace";
 import { cents } from "@/lib/format";
 import type { SavingsGoal } from "@/lib/types";
 
@@ -16,7 +18,9 @@ export default function GoalsPage() {
   const supabase = createClient();
   const { money, date, userId, notifyChange, settings } = useApp();
   const toast = useToast();
-  const { goals, loading, error } = useData(["goals"]);
+  const { goals, transactions, loading, error } = useData(["goals", "transactions"]);
+  const { categories } = useApp();
+  const trend = useMemo(() => savingsTrend(transactions, categories), [transactions, categories]);
   const [editing, setEditing] = useState<SavingsGoal | null>(null);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<SavingsGoal | null>(null);
@@ -90,6 +94,8 @@ export default function GoalsPage() {
       ) : goals.length === 0 ? (
         <Card><EmptyState icon={<Target className="size-6" />} title="No savings goals yet" body="Create a goal with your own target amount and date." action={<Button onClick={() => openForm()}><Plus className="size-4" /> Create goal</Button>} /></Card>
       ) : (
+        <>
+        <div className="mb-4"><SavingsPaceCard trend={trend} /></div>
         <div className="grid gap-3 md:grid-cols-2">
           {goals.map((g) => {
             const s = goalStats(g);
@@ -117,6 +123,7 @@ export default function GoalsPage() {
                   <div><dt className="text-muted">Monthly target</dt><dd className="mt-0.5 font-medium tabular">{s.complete ? "—" : s.monthly !== null ? money(s.monthly) : "No date"}</dd></div>
                 </dl>
                 {g.target_date && <p className="mt-3 flex items-center gap-1 text-xs text-muted"><CalendarClock className="size-3.5" /> Target {date(g.target_date)}</p>}
+                <GoalForecastBlock f={goalForecast(g, trend)} trend={trend} />
                 <div className="mt-4 flex gap-2">
                   <Button size="sm" variant="secondary" onClick={() => { setContrib(g); setContribMode("add"); setContribAmt(""); setFormError(""); }}>Add savings</Button>
                   <Button size="sm" variant="ghost" disabled={g.current_amount <= 0} onClick={() => { setContrib(g); setContribMode("withdraw"); setContribAmt(""); setFormError(""); }}>Withdraw</Button>
@@ -125,6 +132,7 @@ export default function GoalsPage() {
             );
           })}
         </div>
+        </>
       )}
 
       <Modal open={creating || !!editing} onClose={close} title={editing ? "Edit goal" : "New savings goal"} footer={<><Button variant="secondary" onClick={close}>Cancel</Button><Button type="submit" form="goal-form" loading={busy}>Save</Button></>}>

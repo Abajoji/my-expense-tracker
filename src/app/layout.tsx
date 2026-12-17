@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: { default: "My Expense Tracker", template: "%s · My Expense Tracker" },
   description: "Private, simple personal expense and budget tracker.",
   applicationName: "My Expenses",
-  appleWebApp: { capable: true, title: "My Expenses", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "My Expenses", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: {
     icon: [
@@ -24,8 +24,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f7f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0b0e" },
+    { media: "(prefers-color-scheme: light)", color: "#02060a" },
+    { media: "(prefers-color-scheme: dark)", color: "#02060a" },
   ],
 };
 
@@ -33,7 +33,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
         </ThemeProvider>
         <SWRegister />

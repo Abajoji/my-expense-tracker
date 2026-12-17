@@ -2,7 +2,11 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { differenceInCalendarDays, parseISO, subMonths, startOfMonth, endOfMonth } from "date-fns";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Repeat, Wallet, PiggyBank, Target, Plus } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Repeat, Wallet, PiggyBank, Target, Plus, TrendingUp, CalendarClock } from "lucide-react";
+import { SavingsPaceCard } from "@/components/savings-pace";
+import { savingsTrend } from "@/lib/forecast";
+import { unusualSpending, upcomingBills } from "@/lib/assistant";
+import { FREQUENCY_LABELS } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { PeriodFilter } from "@/components/period-filter";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, Progress, Spinner } from "@/components/ui";
@@ -52,7 +56,10 @@ export default function DashboardPage() {
     const goalSaved = goals.reduce((s, g) => s + Math.min(g.current_amount, g.target_amount), 0);
     const today = todayISO();
     const due = recurring.filter((r) => r.is_active && r.next_due_date <= today);
-    return { inRange, t, all, statuses, overall, exceeded, ieData, monthly, yearly, goalTarget, goalSaved, due, cats: byCategory(inRange, categories) };
+    const unusual = unusualSpending({ transactions, categories }, now);
+    const bills = upcomingBills(recurring, now, 14).filter((r) => r.type === "expense");
+    const trend = savingsTrend(transactions, categories, now);
+    return { inRange, t, all, statuses, overall, exceeded, ieData, monthly, yearly, goalTarget, goalSaved, due, unusual, bills, trend, cats: byCategory(inRange, categories) };
   }, [transactions, budgets, goals, recurring, categories, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <div className="flex justify-center py-24"><Spinner /></div>;
@@ -69,11 +76,16 @@ export default function DashboardPage() {
       />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
 
-      {(view.exceeded.length > 0 || view.due.length > 0) && (
+      {(view.exceeded.length > 0 || view.due.length > 0 || view.unusual.length > 0) && (
         <div className="mb-6 space-y-2">
           {view.exceeded.map((s) => (
             <Alert key={s.budget.id} tone="expense">
               <span className="flex items-center gap-2"><AlertTriangle className="size-4 shrink-0" /> {s.name} is over budget this month by {money(-s.remaining)}.</span>
+            </Alert>
+          ))}
+          {view.unusual.slice(0, 3).map((u) => (
+            <Alert key={`u-${u.id}`} tone="warn">
+              <span className="flex flex-wrap items-center gap-2"><TrendingUp className="size-4 shrink-0" /> <b>{u.name}</b> is {u.ratio >= 1.95 ? `${(Math.round(u.ratio * 10) / 10).toString()}×` : `${Math.round((u.ratio - 1) * 100)}% above`} your usual this month: {money(u.current)} so far vs about {money(u.usual)} a month.</span>
             </Alert>
           ))}
           {view.due.length > 0 && (
@@ -147,6 +159,29 @@ export default function DashboardPage() {
                 </div>
               ) : (
                 <p className="mt-3 text-sm text-muted flex items-center gap-1"><Target className="size-4" /> No goals yet. <Link href="/goals" className="text-accent">Add a goal</Link></p>
+              )}
+            </Card>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <SavingsPaceCard trend={view.trend} />
+            <Card>
+              <CardHeader title="Upcoming bills" subtitle="Next 14 days, from your recurring schedules" action={<Link href="/recurring" className="text-xs text-muted hover:text-text">Manage</Link>} />
+              {view.bills.length ? (
+                <ul className="divide-y divide-border px-5 pb-2">
+                  {view.bills.slice(0, 6).map((b) => (
+                    <li key={b.id} className="flex items-center gap-3 py-3">
+                      <CalendarClock className={`size-4 shrink-0 ${b.overdue ? "text-expense" : b.dueToday ? "text-warn" : "text-muted"}`} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium">{b.description}</div>
+                        <div className="text-xs text-muted">{FREQUENCY_LABELS[b.frequency]} · {b.overdue ? <span className="text-expense">overdue since {date(b.next_due_date)}</span> : b.dueToday ? <span className="text-warn">due today</span> : `due ${date(b.next_due_date)}`}</div>
+                      </div>
+                      <span className="text-sm font-semibold tabular">{money(b.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-5 pb-5 text-sm text-muted">No bills due in the next 14 days. Bills come from the recurring schedules you set up.</p>
               )}
             </Card>
           </div>

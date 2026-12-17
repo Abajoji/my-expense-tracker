@@ -31,7 +31,7 @@ export function AppProvider({ userId, email, children }: { userId: string; email
   const supabase = createClient();
   const { setTheme } = useTheme();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [settings, setSettingsState] = useState<UserSettings>({ user_id: userId, currency: "USD", date_format: "MM/dd/yyyy", theme: "system" });
+  const [settings, setSettingsState] = useState<UserSettings>({ user_id: userId, currency: "USD", date_format: "MM/dd/yyyy", theme: "dark" });
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [version, setVersion] = useState(0);

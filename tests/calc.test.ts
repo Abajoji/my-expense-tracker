@@ -100,3 +100,41 @@ test("client validation", () => {
   assert.ok(ok.success && ok.data.amount === 1200.5 && ok.data.description === "Pay" && ok.data.notes === null);
   assert.equal(recurringSchema.safeParse({ type: "expense", amount: "5", category_id: null, description: "x", payment_method: "", notes: "", frequency: "monthly", start_date: "2026-12-10", end_date: "2026-12-01" }).success, false);
 });
+
+import { savingsTrend, goalForecast } from "../src/lib/forecast";
+
+test("savings trend: rolling 3-month pace and category drivers add up", () => {
+  const today = new Date(2026, 11, 17);
+  const t: Transaction[] = [];
+  // Aug..Nov 2026: income 3000/mo, food 500 except Nov food 800, rent 1000
+  for (const m of ["08", "09", "10", "11"]) {
+    t.push(tx({ type: "income", amount: 3000, transaction_date: `2026-${m}-01` }));
+    t.push(tx({ amount: m === "11" ? 800 : 500, category_id: "food", transaction_date: `2026-${m}-05` }));
+    t.push(tx({ amount: 1000, category_id: "rent", transaction_date: `2026-${m}-02` }));
+  }
+  t.push(tx({ amount: 9999, category_id: "food", transaction_date: "2026-12-10" })); // current month ignored
+  const tr = savingsTrend(t, cats, today);
+  assert.deepEqual(tr.current!.months, ["2026-09", "2026-10", "2026-11"]);
+  assert.equal(tr.current!.avgNet, 1400);
+  assert.equal(tr.previous!.avgNet, 1500);
+  assert.equal(tr.newestMonth, "2026-11");
+  assert.equal(tr.droppedMonth, "2026-08");
+  assert.equal(tr.drivers[0].name, "Food");
+  assert.equal(tr.drivers[0].delta, 100);
+  const sum = tr.drivers.reduce((s, d) => s + d.effect, 0);
+  assert.equal(Math.round(sum * 100) / 100, -100);
+  const f = goalForecast({ target_amount: 10000, current_amount: 2800, target_date: "2027-03-17" }, tr, today);
+  assert.equal(f.status, "ok");
+  assert.ok(Math.abs(f.monthsToGoal! - 7200 / 1400) < 1e-9);
+  assert.ok(f.monthsToGoal! > f.prevMonthsToGoal!); // pushed back
+  assert.ok(f.vsTarget! > 0);
+});
+
+test("savings trend: no data and not saving", () => {
+  const today = new Date(2026, 11, 17);
+  assert.equal(savingsTrend([], cats, today).enough, false);
+  const only = savingsTrend([tx({ amount: 50, transaction_date: "2026-12-01" })], cats, today);
+  assert.equal(only.enough, false);
+  const neg = savingsTrend([tx({ amount: 50, transaction_date: "2026-11-01" })], cats, today);
+  assert.equal(goalForecast({ target_amount: 100, current_amount: 0, target_date: null }, neg, today).status, "not-saving");
+});
