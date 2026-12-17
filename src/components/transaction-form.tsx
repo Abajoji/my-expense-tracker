@@ -7,7 +7,8 @@ import { todayISO } from "@/lib/periods";
 import { errorMessage } from "@/lib/data";
 import { useApp } from "./app-context";
 import { useToast } from "./toast";
-import { Alert, Button, Field, Input, Modal, Segmented, Select, Textarea } from "./ui";
+import { Alert, Button, Field, Input, Modal, Segmented, Textarea } from "./ui";
+import { CategorySelect, resolveCategory } from "./category-select";
 
 const PAYMENT_METHODS = ["Cash", "Debit card", "Credit card", "Bank transfer", "Mobile payment", "Check", "Other"];
 
@@ -20,11 +21,12 @@ export function TransactionModal(props: Props) {
 
 function TransactionModalInner({ open, onClose, initial, defaultType = "expense" }: Props) {
   const supabase = createClient();
-  const { userId, categories, notifyChange, settings } = useApp();
+  const { userId, categories, notifyChange, settings, refreshCategories } = useApp();
   const toast = useToast();
   const [type, setType] = useState<TxType>(initial?.type ?? defaultType);
   const [amount, setAmount] = useState(initial ? Number(initial.amount).toFixed(2) : "");
   const [categoryId, setCategoryId] = useState(initial?.category_id ?? "");
+  const [newCat, setNewCat] = useState("");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [date, setDate] = useState(initial?.transaction_date ?? todayISO());
   const [payment, setPayment] = useState(initial?.payment_method ?? "");
@@ -32,22 +34,34 @@ function TransactionModalInner({ open, onClose, initial, defaultType = "expense"
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const usable = categories.filter((c) => c.kind === "both" || c.kind === type);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    const pre = transactionSchema.safeParse({
+      type, amount: amount.replace(/,/g, ""), category_id: null, description, transaction_date: date, payment_method: payment, notes,
+    });
+    if (!pre.success) return setError(firstError(pre.error));
+    setSaving(true);
+    const cat = await resolveCategory(supabase, userId, categoryId, newCat, categories, type);
+    if (cat.error) {
+      setSaving(false);
+      return setError(cat.error);
+    }
+    if (cat.created) refreshCategories();
     const parsed = transactionSchema.safeParse({
       type,
       amount: amount.replace(/,/g, ""),
-      category_id: categoryId || null,
+      category_id: cat.id,
       description,
       transaction_date: date,
       payment_method: payment,
       notes,
     });
-    if (!parsed.success) return setError(firstError(parsed.error));
-    setSaving(true);
+    if (!parsed.success) {
+      setSaving(false);
+      return setError(firstError(parsed.error));
+    }
     const q = initial
       ? supabase.from("transactions").update(parsed.data).eq("id", initial.id)
       : supabase.from("transactions").insert({ ...parsed.data, user_id: userId });
@@ -77,7 +91,7 @@ function TransactionModalInner({ open, onClose, initial, defaultType = "expense"
           onChange={(v) => {
             setType(v);
             const c = categories.find((x) => x.id === categoryId);
-            if (c && c.kind !== "both" && c.kind !== v) setCategoryId("");
+            if ((c && c.kind !== "both" && c.kind !== v) || (v === "income" && categoryId.startsWith("quick:"))) setCategoryId("");
           }}
           options={[
             { value: "expense", label: "Expense" },
@@ -93,20 +107,12 @@ function TransactionModalInner({ open, onClose, initial, defaultType = "expense"
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Category">
-            <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              <option value="">Uncategorized</option>
-              {usable.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </Select>
+            <CategorySelect value={categoryId} onChange={setCategoryId} newName={newCat} onNewName={setNewCat} categories={categories} type={type} />
           </Field>
           <Field label="Date">
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           </Field>
         </div>
-        {categories.length === 0 && (
-          <p className="text-xs text-muted">Tip: create categories on the Categories page to organize your spending.</p>
-        )}
         <Field label="Payment method (optional)">
           <Input list="payment-methods" value={payment} maxLength={50} onChange={(e) => setPayment(e.target.value)} placeholder="e.g. Debit card" />
           <datalist id="payment-methods">

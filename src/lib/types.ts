@@ -88,19 +88,27 @@ export const FREQUENCY_LABELS: Record<Frequency, string> = {
   annually: "Annually",
 };
 
-export const CATEGORY_SUGGESTIONS: { name: string; kind: CategoryKind; color: string }[] = [
-  { name: "Food", kind: "expense", color: "#257de0" },
-  { name: "Groceries", kind: "expense", color: "#f47230" },
+/** Shown first in the category dropdown; created only when the user picks one. */
+export const QUICK_PICK_CATEGORIES: { name: string; kind: CategoryKind; color: string }[] = [
+  { name: "Credit card bill", kind: "expense", color: "#257de0" },
   { name: "Rent", kind: "expense", color: "#00b894" },
-  { name: "Transportation", kind: "expense", color: "#f2a600" },
-  { name: "Shopping", kind: "expense", color: "#ee7fac" },
+  { name: "Groceries", kind: "expense", color: "#f47230" },
+  { name: "EMIs", kind: "expense", color: "#6a4ce2" },
+  { name: "Personal expenses", kind: "expense", color: "#ee7fac" },
+];
+
+export const CATEGORY_SUGGESTIONS: { name: string; kind: CategoryKind; color: string }[] = [
+  ...QUICK_PICK_CATEGORIES,
+  { name: "Food", kind: "expense", color: "#f2a600" },
+  { name: "Transportation", kind: "expense", color: "#0e7490" },
+  { name: "Shopping", kind: "expense", color: "#be185d" },
   { name: "Entertainment", kind: "expense", color: "#008a17" },
-  { name: "Healthcare", kind: "expense", color: "#6a4ce2" },
-  { name: "Insurance", kind: "expense", color: "#ec4647" },
-  { name: "Utilities", kind: "expense", color: "#0e7490" },
-  { name: "Travel", kind: "expense", color: "#a16207" },
+  { name: "Healthcare", kind: "expense", color: "#ec4647" },
+  { name: "Insurance", kind: "expense", color: "#64748b" },
+  { name: "Utilities", kind: "expense", color: "#a16207" },
+  { name: "Travel", kind: "expense", color: "#0891b2" },
   { name: "Education", kind: "expense", color: "#7c3aed" },
-  { name: "Subscriptions", kind: "expense", color: "#be185d" },
+  { name: "Subscriptions", kind: "expense", color: "#9333ea" },
   { name: "Other", kind: "both", color: "#78716c" },
 ];
 

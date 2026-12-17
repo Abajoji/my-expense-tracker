@@ -5,6 +5,7 @@ import { useApp } from "@/components/app-context";
 import { useToast } from "@/components/toast";
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea } from "@/components/ui";
 import { useData } from "@/lib/use-data";
+import { CategorySelect, resolveCategory } from "@/components/category-select";
 import { createClient } from "@/lib/supabase/client";
 import { recurringSchema, firstError } from "@/lib/validation";
 import { errorMessage } from "@/lib/data";
@@ -15,7 +16,8 @@ const empty = { type: "expense" as TxType, amount: "", category_id: "", descript
 
 export default function RecurringPage() {
   const supabase = createClient();
-  const { money, date, categories, userId, notifyChange, settings } = useApp();
+  const { money, date, categories, userId, notifyChange, settings, refreshCategories } = useApp();
+  const [newCat, setNewCat] = useState("");
   const toast = useToast();
   const { recurring, loading, error } = useData(["recurring"]);
   const [editing, setEditing] = useState<RecurringTransaction | null>(null);
@@ -37,6 +39,7 @@ export default function RecurringPage() {
       setForm({ type: r.type, amount: r.amount.toFixed(2), category_id: r.category_id ?? "", description: r.description, payment_method: r.payment_method ?? "", notes: r.notes ?? "", frequency: r.frequency, start_date: r.next_due_date, end_date: r.end_date ?? "" });
     } else {
       setCreating(true);
+      setNewCat("");
       setForm({ ...empty, start_date: todayISO() });
     }
   }
@@ -44,10 +47,16 @@ export default function RecurringPage() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = recurringSchema.safeParse({ ...form, amount: form.amount.replace(/,/g, ""), category_id: form.category_id || null });
-    if (!parsed.success) return setFormError(firstError(parsed.error));
-    const { start_date, ...rest } = parsed.data;
+    const pre = recurringSchema.safeParse({ ...form, amount: form.amount.replace(/,/g, ""), category_id: null });
+    if (!pre.success) return setFormError(firstError(pre.error));
     setBusy(true);
+    const cat = await resolveCategory(supabase, userId, form.category_id, newCat, categories, form.type);
+    if (cat.error) {
+      setBusy(false);
+      return setFormError(cat.error);
+    }
+    if (cat.created) refreshCategories();
+    const { start_date, ...rest } = { ...pre.data, category_id: cat.id };
     const { error } = editing
       ? await supabase.from("recurring_transactions").update({ ...rest, next_due_date: start_date, start_date: start_date < editing.start_date ? start_date : editing.start_date }).eq("id", editing.id)
       : await supabase.from("recurring_transactions").insert({ ...rest, start_date, next_due_date: start_date, user_id: userId, is_active: true });
@@ -94,7 +103,6 @@ export default function RecurringPage() {
     notifyChange();
   }
 
-  const usableCats = categories.filter((c) => c.kind === "both" || c.kind === form.type);
 
   return (
     <>
@@ -177,10 +185,7 @@ export default function RecurringPage() {
           </div>
           <Field label="Description"><Input value={form.description} maxLength={200} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="e.g. Rent" /></Field>
           <Field label="Category">
-            <Select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
-              <option value="">Uncategorized</option>
-              {usableCats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
+            <CategorySelect value={form.category_id} onChange={(v) => setForm({ ...form, category_id: v })} newName={newCat} onNewName={setNewCat} categories={categories} type={form.type} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label={editing ? "Next due date" : "First due date"}><Input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} /></Field>
