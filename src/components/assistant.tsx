@@ -1,16 +1,32 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Send, Sparkles, X } from "lucide-react";
-import { SUGGESTED_QUESTIONS, type AssistantAnswer } from "@/lib/assistant-shared";
+import { Check, Send, Sparkles, X } from "lucide-react";
+import { SUGGESTED_QUESTIONS, type AssistantAction, type AssistantAnswer } from "@/lib/assistant-shared";
 import { todayISO } from "@/lib/periods";
+import { createClient } from "@/lib/supabase/client";
+import { budgetSchema, goalSchema, firstError } from "@/lib/validation";
+import { errorMessage } from "@/lib/data";
+import { formatMoney, formatDate } from "@/lib/format";
+import { useApp } from "./app-context";
 import { cx } from "./ui";
 
-type Msg = { role: "user" | "bot"; text: string; rows?: AssistantAnswer["rows"]; suggestions?: string[] };
+type ActionState = "pending" | "saving" | "done" | "dismissed";
+type Msg = {
+  role: "user" | "bot";
+  text: string;
+  rows?: AssistantAnswer["rows"];
+  suggestions?: string[];
+  action?: AssistantAction;
+  actionState?: ActionState;
+  source?: AssistantAnswer["source"];
+  history?: boolean; // false = UI-only message, not sent back as conversation
+};
 
 export function AssistantButton() {
+  const { userId, settings, notifyChange } = useApp();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([
-    { role: "bot", text: "Hi, I'm your finance assistant. Ask me about your spending, budgets, goals or bills. I only use the data you've entered.", suggestions: SUGGESTED_QUESTIONS.slice(0, 4) },
+    { role: "bot", history: false, text: "Hi, I'm your finance assistant. Ask me about spending, budgets, goals, debts or any money target (like \"I want to build 100k\"). I only use the data you've entered.", suggestions: SUGGESTED_QUESTIONS.slice(0, 4) },
   ]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,16 +41,61 @@ export function AssistantButton() {
     const question = q.trim();
     if (!question || busy) return;
     setInput("");
+    const history = msgs.filter((m) => m.history !== false).slice(-10).map((m) => ({ role: m.role, text: m.text.slice(0, 4000) }));
     setMsgs((m) => [...m, { role: "user", text: question }]);
     setBusy(true);
     try {
-      const res = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, today: todayISO() }) });
-      const data = await res.json();
-      setMsgs((m) => [...m, res.ok ? { role: "bot", ...data } : { role: "bot", text: data.error ?? "Something went wrong." }]);
+      const res = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, history, today: todayISO() }) });
+      const data = (await res.json().catch(() => ({}))) as Partial<AssistantAnswer> & { error?: string };
+      setMsgs((m) => [...m, res.ok && typeof data.text === "string"
+        ? { role: "bot", text: data.text, rows: data.rows, suggestions: data.suggestions, action: data.action, actionState: data.action ? "pending" : undefined, source: data.source }
+        : { role: "bot", history: false, text: data.error ?? "Something went wrong." }]);
     } catch {
       setMsgs((m) => [...m, { role: "bot", text: "I couldn't reach the server. Check your connection and try again." }]);
     }
     setBusy(false);
+  }
+
+  const money = (n: number) => formatMoney(n, settings?.currency ?? "USD");
+  const setState = (i: number, actionState: ActionState) => setMsgs((m) => m.map((x, j) => (j === i ? { ...x, actionState } : x)));
+
+  /** Runs only when the user taps the button. Writes with the user's own session, so RLS applies. */
+  async function confirm(i: number, a: AssistantAction) {
+    if (!userId) return;
+    setState(i, "saving");
+    const supabase = createClient();
+    let error: string | null = null;
+    try {
+      if (a.type === "create_goal") {
+        const parsed = goalSchema.safeParse({ name: a.name, target_amount: a.target_amount.toFixed(2), current_amount: "0", target_date: a.target_date ?? "", description: "Created from the assistant" });
+        if (!parsed.success) error = firstError(parsed.error);
+        else { const r = await supabase.from("savings_goals").insert({ ...parsed.data, user_id: userId }); if (r.error) error = errorMessage(r.error); }
+      } else {
+        const parsed = budgetSchema.safeParse({ category_id: a.category_id, amount: a.amount.toFixed(2) });
+        if (!parsed.success) error = firstError(parsed.error);
+        else {
+          const q = supabase.from("budgets").select("id").eq("user_id", userId);
+          const found = await (a.category_id ? q.eq("category_id", a.category_id) : q.is("category_id", null)).maybeSingle();
+          if (found.error) error = errorMessage(found.error);
+          else {
+            const r = found.data
+              ? await supabase.from("budgets").update({ amount: parsed.data.amount }).eq("id", found.data.id)
+              : await supabase.from("budgets").insert({ ...parsed.data, user_id: userId });
+            if (r.error) error = errorMessage(r.error);
+          }
+        }
+      }
+    } catch (e) {
+      error = errorMessage(e);
+    }
+    if (error) {
+      setState(i, "pending");
+      setMsgs((m) => [...m, { role: "bot", history: false, text: `I couldn't save that: ${error}` }]);
+      return;
+    }
+    setState(i, "done");
+    notifyChange();
+    setMsgs((m) => [...m, { role: "bot", text: a.type === "create_goal" ? `Done. I added the goal "${a.name}". You can track it on the Goals page.` : `Done. The ${a.category_name} budget is now ${money(a.amount)} a month.` }]);
   }
 
   return (
@@ -69,6 +130,29 @@ export function AssistantButton() {
                       ))}
                     </ul>
                   )}
+                  {m.action && m.actionState && (
+                    <div className="mt-2 rounded-xl border border-accent/40 bg-accent/5 p-2.5 text-xs">
+                      <p className="font-medium text-accent">{m.action.type === "create_goal" ? "New savings goal" : "Monthly budget"}</p>
+                      <p className="mt-0.5">
+                        {m.action.type === "create_goal"
+                          ? <>{m.action.name}: {money(m.action.target_amount)}{m.action.target_date ? ` by ${formatDate(m.action.target_date, "MMM yyyy")}` : ""}</>
+                          : <>{m.action.category_name}: {money(m.action.amount)} a month</>}
+                      </p>
+                      {m.actionState === "done" ? (
+                        <p className="mt-2 flex items-center gap-1 text-income"><Check className="size-3.5" /> Saved</p>
+                      ) : m.actionState === "dismissed" ? (
+                        <p className="mt-2 text-muted">Not saved</p>
+                      ) : (
+                        <div className="mt-2 flex gap-2">
+                          <button disabled={m.actionState === "saving"} onClick={() => confirm(i, m.action!)} className="rounded-lg bg-accent px-3 py-1.5 font-medium text-accent-fg disabled:opacity-50">
+                            {m.actionState === "saving" ? "Saving…" : m.action.type === "create_goal" ? "Create goal" : "Set budget"}
+                          </button>
+                          <button disabled={m.actionState === "saving"} onClick={() => setState(i, "dismissed")} className="rounded-lg border border-border px-3 py-1.5 text-muted">No thanks</button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {m.source === "ai" && <p className="mt-1.5 text-[10px] uppercase tracking-wider text-muted">AI · from your data</p>}
                   {m.suggestions && m.suggestions.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {m.suggestions.map((s) => (
@@ -86,8 +170,8 @@ export function AssistantButton() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              maxLength={300}
-              placeholder="e.g. Where did I spend most last month?"
+              maxLength={500}
+              placeholder="e.g. I want to build 100k in 3 years"
               className="h-10 flex-1 rounded-xl border border-border bg-transparent px-3 text-sm outline-none focus:border-accent"
               aria-label="Ask a question"
             />

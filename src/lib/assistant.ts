@@ -9,6 +9,16 @@ import { budgetStatuses } from "./budget";
 import { savingsTrend, goalForecast, durationLabel } from "./forecast";
 import { cents, formatMoney } from "./format";
 import { FREQUENCY_LABELS } from "./types";
+import { isGoalPlanQuestion, parseAmount, parseDeadline, planGoal, prettyDate } from "./goal-plan";
+
+/** Currency the user named in the question, if any. */
+function currencyIn(q: string): string | null {
+  if (/\busd\b|\bdollars?\b|\$/.test(q)) return "USD";
+  if (/\binr\b|\brupees?\b|\brs\.?\s|₹|\blakhs?\b|\bcrores?\b/.test(q)) return "INR";
+  if (/\beur\b|\beuros?\b|€/.test(q)) return "EUR";
+  if (/\bgbp\b|\bpounds?\b|£/.test(q)) return "GBP";
+  return null;
+}
 
 export interface AssistantData {
   transactions: Transaction[];
@@ -121,6 +131,33 @@ export function answer(question: string, data: AssistantData, today = new Date()
   const money = (n: number) => formatMoney(n, data.currency);
   const tx = data.transactions;
   const fmtDate = (d: string) => format(parseISO(d), "MMM d, yyyy");
+
+  // --- goal planning ("my target is to build 50000", "save 5 lakh in 2 years")
+  if (isGoalPlanQuestion(q)) {
+    const target = parseAmount(q)!;
+    const deadline = parseDeadline(q, today);
+    const plan = planGoal(target, savingsTrend(tx, data.categories, today), today, deadline);
+    const lines: string[] = [`Here's a plan to reach ${money(target)}.`];
+    if (plan.pace === null) lines.push("I need at least one full month of income and expenses to measure how much you save, so this is based on the target alone.");
+    else if (plan.pace <= 0) lines.push(`Right now you're spending more than you earn (about ${money(plan.pace)} a month), so you'd need to cut spending or add income before this goal can move.`);
+    else lines.push(`At your current pace of about ${money(plan.pace)} saved a month, you'd get there in ${durationLabel(plan.monthsAtPace!)} (around ${plan.etaAtPace}).`);
+    if (plan.deadline) lines.push(`To hit it by ${prettyDate(plan.deadline)} you need to set aside ${money(plan.neededPerMonth!)} a month${plan.pace && plan.pace > 0 ? (plan.neededPerMonth! > plan.pace ? `, which is ${money(plan.neededPerMonth! - plan.pace)} more than you save now` : ", which your current pace already covers") : ""}.`);
+    const named = currencyIn(q);
+    if (named && named !== data.currency.toUpperCase()) lines.push(`Note: you said ${named}, but your app uses ${data.currency}. I treated the number as ${data.currency}; convert it at today's rate if you meant ${named}.`);
+    const ask: string[] = [];
+    if (!plan.deadline) ask.push("When do you want to reach it? (e.g. \"in 2 years\" or \"by December 2028\")");
+    ask.push("How much have you already saved towards it?");
+    if (plan.pace === null) ask.push("Roughly what do you earn and spend each month? (or add a month of income and expenses in the app)");
+    lines.push(`To make the plan sharper, tell me:\n- ${ask.join("\n- ")}`);
+    lines.push("Want it as a savings goal you can track? Nothing is saved until you tap the button.");
+    const dateQ = plan.deadline ? [] : [`I want to save ${money(target)} in 2 years`];
+    return {
+      text: lines.join("\n\n"),
+      rows: plan.options.map((o) => ({ label: `In ${o.months / 12} year${o.months > 12 ? "s" : ""} (${prettyDate(o.date)})`, value: `${money(o.perMonth)}/mo` })),
+      action: { type: "create_goal", name: `Save ${money(target)}`, target_amount: target, target_date: plan.deadline ?? plan.options[1].date },
+      suggestions: [...dateQ, "How can I cut my spending?", "Where did I spend the most last month?"].slice(0, 3),
+    };
+  }
 
   if (!tx.length && !data.goals.length && !data.recurring.length) {
     return { text: "You haven't added any transactions yet, so there's nothing to analyse. Add a few expenses or income and ask me again.", suggestions: [] };

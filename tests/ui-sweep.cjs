@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- plain Node script run with node */
 const { chromium } = require('playwright');
 const BASE = 'http://localhost:3200';
 const b64u = (s) => Buffer.from(s).toString('base64url');
@@ -40,9 +41,10 @@ const problems = [];
       await check('add modal filled');
       await esc();
       await tryClick('button[aria-label="Ask the assistant"]', 'assistant open');
-      for (const q of ['Where did I spend the most last month?', 'Any unusual spending?', 'When will I reach my savings goal?', 'xyz nonsense ???']) {
+      for (const q of ['Where did I spend the most last month?', 'Any unusual spending?', 'When will I reach my savings goal?', 'xyz nonsense ???', 'my friend wants to build 100k usd', 'I want to save 5 lakh in 2 years']) {
         await p.getByLabel('Ask a question').fill(q); await p.keyboard.press('Enter'); await p.waitForTimeout(1200); await check('assistant: ' + q);
       }
+      await tryClick('button:has-text("Create goal")', 'assistant create goal'); await p.waitForTimeout(800); await check('assistant goal confirmed');
       await tryClick('button[aria-label="Close assistant"]', 'assistant close');
       await go('/transactions');
       if (dataset === 'full') { await tryClick('li button.text-left', 'edit transaction'); await esc(); }

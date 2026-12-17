@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Budget, Category, RecurringTransaction, SavingsGoal, Transaction } from "./types";
+import type { Budget, Category, Debt, RecurringTransaction, SavingsGoal, Transaction } from "./types";
 
 const num = <T,>(rows: unknown[] | null, keys: string[]) =>
   (rows ?? []).map((r) => {
@@ -15,6 +15,7 @@ export interface UserData {
   budgets: Budget[];
   goals: SavingsGoal[];
   recurring: RecurringTransaction[];
+  debts: Debt[];
   currency: string;
 }
 
@@ -31,12 +32,13 @@ export async function loadUserData(supabase: SupabaseClient, userId: string): Pr
     transactions.push(...num<Transaction>(data, ["amount"]));
     if ((data ?? []).length < 1000) break;
   }
-  const [cats, budgets, goals, recurring, settings] = await Promise.all([
+  const [cats, budgets, goals, recurring, settings, debtsRes] = await Promise.all([
     supabase.from("categories").select("*").eq("user_id", userId),
     supabase.from("budgets").select("*").eq("user_id", userId),
     supabase.from("savings_goals").select("*").eq("user_id", userId),
     supabase.from("recurring_transactions").select("*").eq("user_id", userId),
     supabase.from("user_settings").select("currency").eq("user_id", userId).maybeSingle(),
+    supabase.from("debts").select("*").eq("user_id", userId),
   ]);
   for (const r of [cats, budgets, goals, recurring, settings]) if (r.error) throw r.error;
   return {
@@ -45,6 +47,7 @@ export async function loadUserData(supabase: SupabaseClient, userId: string): Pr
     budgets: num<Budget>(budgets.data, ["amount"]),
     goals: num<SavingsGoal>(goals.data, ["target_amount", "current_amount"]),
     recurring: num<RecurringTransaction>(recurring.data, ["amount"]),
+    debts: debtsRes.error ? [] : num<Debt>(debtsRes.data, ["balance", "apr", "min_payment"]),
     currency: settings.data?.currency ?? "USD",
   };
 }

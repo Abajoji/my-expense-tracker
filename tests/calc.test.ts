@@ -203,3 +203,22 @@ test("insights: month summary, category analysis and budget vs actual", () => {
   assert.equal(bva.rows[0].state, "over");
   assert.deepEqual(bva.unbudgeted.map((u) => u.name), ["Rent"]);
 });
+
+import { parseAmount, parseDeadline, isGoalPlanQuestion } from "../src/lib/goal-plan";
+import { answer } from "../src/lib/assistant";
+
+test("goal planning: parses amounts, deadlines and builds a confirm-only action", () => {
+  assert.equal(parseAmount("my target is to build 50000"), 50000);
+  assert.equal(parseAmount("save 5 lakh in 2 years"), 500000);
+  assert.equal(parseAmount("save $50k by 2028"), 50000);
+  assert.equal(parseAmount("save 50,000 by december 2027"), 50000);
+  const today = new Date(2026, 11, 17);
+  assert.equal(parseDeadline("save 50000 in 2 years", today)?.getFullYear(), 2028);
+  assert.equal(parseDeadline("by march 2027", today)?.getMonth(), 2);
+  assert.ok(isGoalPlanQuestion("my target is to build 50000"));
+  assert.ok(!isGoalPlanQuestion("how much did i spend in 2026"));
+  const a = answer("my target is to build 50000", { transactions: [], categories: [], budgets: [], goals: [], recurring: [], currency: "USD" }, today);
+  assert.equal(a.action?.type, "create_goal");
+  assert.equal(a.action?.type === "create_goal" && a.action.target_amount, 50000);
+  assert.equal(a.rows?.length, 3);
+});

@@ -21,7 +21,7 @@ savings goals, recurring schedules (confirmed manually), reports with CSV/Excel 
 | Insights | One page with three tabs and a month picker. **Monthly summary**: income, spending, saved and average per day vs last month, what changed by category, biggest expenses. **Categories**: 6-month stacked chart, per-category trend, average, share and month-over-month change. **Budget vs actual**: bar per category with the budget marked, plus spending that has no budget |
 | Quick entry | Amount field focused on open, last-used category remembered per type, past descriptions suggested (picking one fills its category), Today/Yesterday buttons, “Save & add another”, press **N** to add from anywhere on desktop |
 | Goal forecast | For each goal: months to reach it at your current savings pace (last 3 complete months), the estimated date, and **why it changed** since the previous 3-month window, broken down by the categories (and income) that moved |
-| Ask assistant | Floating "Ask" chat that answers questions such as "where did I spend the most last month?", "compare this month to last", "am I over budget?", "bills due soon". Rule-based and free: it runs on the server against your own RLS-scoped data; no AI service or key is used |
+| Ask assistant | Floating "Ask" chat. Built-in (free, no key): spending questions, budgets, bills, and money-target plans for any amount ("I want to build 100k in 3 years") with follow-up questions. Optional AI brain (`GEMINI_API_KEY`, Google Gemini free tier): a tool-using agent that calculates over your own records (spending lookups, transaction search, target plans, what-if cuts, debt payoff, budget suggestions). It can only *propose* a goal or budget; nothing is saved until you tap the button |
 | Alerts | Dashboard flags unusual spending (a category this month is ≥1.5× its average of the previous 3 months, e.g. "Shopping is 2× your usual") and lists bills due in the next 14 days from your recurring schedules |
 | Payoff planner | Enter credit cards, EMIs and loans (balance, yearly rate, minimum payment). Choose highest-rate-first or smallest-balance-first plus an extra monthly amount; see debt-free date, total interest, savings vs minimums only, payoff order and a balance chart |
 | Receipts | Attach a receipt photo or PDF (≤5 MB, large photos shrunk in the browser) to any transaction. Stored in a private Supabase Storage bucket under your own folder; viewed through 5-minute signed links; removed when the transaction or account is deleted |
@@ -59,6 +59,15 @@ Optional, for the monthly summary email only. Add these in Vercel → Settings �
 | `EMAIL_FROM` | Sender, e.g. `My Expenses <summary@your-domain.com>`. Without a verified domain use `My Expenses <onboarding@resend.dev>`, which can only deliver to the email address that owns the Resend account |
 | `CRON_SECRET` | A long random string. Vercel sends it to `/api/cron/monthly-summary`; other callers get 401 |
 | `SUPABASE_SECRET_KEY` | Supabase secret key (`sb_secret_…`), used only by the cron route to read opted-in users' data. Every query is filtered by user id. The "send now" button doesn't need it (it uses your own session) |
+
+Optional, for the AI assistant only (Production, Sensitive). Without it the assistant uses its built-in answers:
+
+| Name | Value |
+| --- | --- |
+| `GEMINI_API_KEY` | Free key from https://aistudio.google.com/apikey (no card needed) |
+| `GEMINI_MODEL` | Optional model override; default tries `gemini-flash-latest`, then other free Flash models |
+
+Privacy: with the AI on, each question sends a summary of that user's own finances (monthly totals, categories, goals, debts, bills, recent large expenses) and the tools' results to Google. On Google's free tier that content may be used to improve Google's products and reviewed by people. Leave the key unset to keep everything inside Supabase + Vercel. If the free limit is reached, the assistant falls back to its built-in answers.
 
 Never put any of these in a `NEXT_PUBLIC_` variable or in browser code, and never add the database password.
 Account deletion runs through a locked-down database function and needs no secret key.
