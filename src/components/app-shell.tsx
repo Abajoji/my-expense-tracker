@@ -11,6 +11,7 @@ import { useApp } from "./app-context";
 import { TransactionModal } from "./transaction-form";
 import { AssistantButton } from "./assistant";
 import { SafeBoundary } from "./safe-boundary";
+import { DueAlerts } from "./due-alerts";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -94,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="lg:pl-60">
-        <div className="mx-auto max-w-6xl px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">{loading ? <div className="flex justify-center py-24"><Spinner /></div> : <div key={pathname} className="hud-page">{children}</div>}</div>
+        <div className="mx-auto max-w-6xl px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">{loading ? <div className="flex justify-center py-24"><Spinner /></div> : <div key={pathname} className="hud-page"><SafeBoundary fallback={null}><DueAlerts /></SafeBoundary>{children}</div>}</div>
       </main>
 
       {/* Mobile bottom nav */}

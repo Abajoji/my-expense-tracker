@@ -59,6 +59,7 @@ export const debtSchema = z.object({
   apr: z.string().trim().regex(/^\d{1,3}(\.\d{1,3})?$/, "Enter the yearly interest rate, e.g. 36 or 13.5").transform(Number).refine((n) => n <= 100, "Rate must be 100% or less"),
   min_payment: moneyOrZero,
   due_day: z.string().trim().transform((s) => (s ? Number(s) : null)).pipe(z.number().int().min(1, "Day must be 1–31").max(31, "Day must be 1–31").nullable()),
+  remind_days: z.string().trim().transform((s) => (s ? Number(s) : 1)).pipe(z.number().int().min(0, "Remind 0–10 days before").max(10, "Remind 0–10 days before")),
   notes: optText(1000),
 });
 

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CreditCard, Pencil, Plus, Trash2, Trophy } from "lucide-react";
+import { AlertTriangle, BellRing, Check, CreditCard, Pencil, Plus, Trash2, Trophy } from "lucide-react";
 import { useApp } from "@/components/app-context";
 import { useToast } from "@/components/toast";
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea } from "@/components/ui";
@@ -11,8 +11,12 @@ import { errorMessage } from "@/lib/data";
 import { monthDate, simulatePayoff, type Strategy } from "@/lib/payoff";
 import { durationLabel } from "@/lib/forecast";
 import { DEBT_KIND_LABELS, type Debt, type DebtKind } from "@/lib/types";
+import { dueLabel, nextDue } from "@/lib/due-dates";
+import { disablePush, enablePush, pushState, testNotification, type PushState } from "@/lib/push-client";
+import { todayISO } from "@/lib/periods";
+import { CalendarSyncCard } from "@/components/calendar-sync";
 
-const EMPTY = { name: "", kind: "credit_card" as DebtKind, balance: "", apr: "", min_payment: "", due_day: "", notes: "" };
+const EMPTY = { name: "", kind: "credit_card" as DebtKind, balance: "", apr: "", min_payment: "", due_day: "", remind_days: "1", notes: "" };
 
 export default function PayoffPage() {
   const supabase = createClient();
@@ -29,6 +33,32 @@ export default function PayoffPage() {
   const [busy, setBusy] = useState(false);
   const [extra, setExtra] = useState(String(Number(settings.payoff_extra ?? 0) || ""));
   const [strategy, setStrategy] = useState<Strategy>(settings.payoff_strategy ?? "avalanche");
+  const [push, setPush] = useState<PushState>("unsupported");
+  const [pushBusy, setPushBusy] = useState(false);
+
+  useEffect(() => { pushState().then(setPush).catch(() => {}); }, []);
+
+  async function togglePush() {
+    setPushBusy(true);
+    if (push === "on") {
+      await disablePush();
+      setPush("off");
+      toast("Alerts turned off for this device");
+    } else {
+      const err = await enablePush(userId);
+      if (err) toast(err, "error");
+      else { setPush("on"); toast("Alerts are on for this device"); }
+    }
+    setPushBusy(false);
+  }
+
+  async function markPaid(d: Debt) {
+    const { error } = await supabase.from("debts").update({ last_paid_on: todayISO() }).eq("id", d.id);
+    if (error) return toast(errorMessage(error), "error");
+    toast(`${d.name} marked paid for this month`);
+    notifyChange();
+  }
+
 
   useEffect(() => {
     let cancelled = false;
@@ -63,7 +93,7 @@ export default function PayoffPage() {
     setFormError("");
     if (d) {
       setEditing(d);
-      setForm({ name: d.name, kind: d.kind, balance: d.balance.toFixed(2), apr: String(d.apr), min_payment: d.min_payment.toFixed(2), due_day: d.due_day ? String(d.due_day) : "", notes: d.notes ?? "" });
+      setForm({ name: d.name, kind: d.kind, balance: d.balance.toFixed(2), apr: String(d.apr), min_payment: d.min_payment.toFixed(2), due_day: d.due_day ? String(d.due_day) : "", remind_days: String(d.remind_days ?? 1), notes: d.notes ?? "" });
     } else {
       setCreating(true);
       setForm(EMPTY);
@@ -128,6 +158,32 @@ export default function PayoffPage() {
             </p>
           </Card>
 
+          {debts.some((d) => d.due_day) && (
+            <Card className="p-5">
+              <div className="flex flex-wrap items-start gap-3">
+                <BellRing className="mt-0.5 size-5 shrink-0 text-accent" />
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-semibold">Due-date alerts</h3>
+                  <p className="mt-1 text-xs text-muted">
+                    {push === "on" ? "On for this device. You'll get a notification around 9 AM on each due day, plus the heads-up you chose for each debt."
+                      : push === "needs-install" ? "On iPhone, alerts work once the app is on your Home Screen: tap Share, then \"Add to Home Screen\", open it from there and come back here."
+                      : push === "denied" ? "Notifications are blocked for this site. Allow them in your browser or phone settings, then come back here."
+                      : push === "unsupported" ? "This browser can't show alerts. Use \"Sync due dates to your calendar\" below instead."
+                      : "Get a notification on your phone or computer on each due day. Turn it on once on every device you use."}
+                  </p>
+                </div>
+                {(push === "on" || push === "off") && (
+                  <div className="flex gap-2">
+                    {push === "on" && <Button variant="secondary" size="sm" onClick={() => testNotification("This is how your due-date alerts will look.").catch(() => toast("Couldn't show a test alert", "error"))}>Send test</Button>}
+                    <Button size="sm" variant={push === "on" ? "ghost" : "primary"} loading={pushBusy} onClick={togglePush}>{push === "on" ? "Turn off" : "Turn on alerts"}</Button>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {debts.some((d) => d.due_day) && <CalendarSyncCard />}
+
           {plan.underwater.length > 0 && (
             <Alert tone="warn"><span className="flex items-start gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" /> The minimum payment on {plan.underwater.join(", ")} doesn&apos;t cover the monthly interest, so that balance grows unless you pay more.</span></Alert>
           )}
@@ -178,7 +234,19 @@ export default function PayoffPage() {
                   <div><dt className="text-muted">Rate / year</dt><dd className="mt-0.5 font-medium tabular">{d.apr}%</dd></div>
                   <div><dt className="text-muted">Minimum</dt><dd className="mt-0.5 font-medium tabular">{money(d.min_payment)}</dd></div>
                 </dl>
-                {d.due_day && <p className="mt-3 text-xs text-muted">Due on day {d.due_day} of each month</p>}
+                {d.due_day && (() => {
+                  const info = nextDue(d);
+                  return (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                      <span className={info?.status === "overdue" ? "text-expense" : info?.status === "today" ? "text-warn" : "text-muted"}>
+                        Due day {d.due_day}{info ? ` · ${info.status === "later" ? `next ${dueLabel(info).replace(/^due /, "")}` : dueLabel(info)}` : ""}
+                      </span>
+                      <span className="ml-auto flex gap-1.5">
+                        {info && info.status !== "later" && <button onClick={() => markPaid(d)} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 hover:bg-surface-2"><Check className="size-3.5" /> Mark paid</button>}
+                      </span>
+                    </div>
+                  );
+                })()}
               </Card>
             ))}
           </div>
@@ -198,8 +266,20 @@ export default function PayoffPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Minimum / EMI per month"><Input inputMode="decimal" value={form.min_payment} onChange={(e) => setForm({ ...form, min_payment: e.target.value })} placeholder="0.00" /></Field>
-            <Field label="Due day (optional)"><Input inputMode="numeric" value={form.due_day} onChange={(e) => setForm({ ...form, due_day: e.target.value })} placeholder="1–31" /></Field>
+            <Field label="Due day each month (optional)"><Input inputMode="numeric" value={form.due_day} onChange={(e) => setForm({ ...form, due_day: e.target.value })} placeholder="e.g. 12" /></Field>
           </div>
+          {form.due_day.trim() && (
+            <Field label="Remind me" hint="You also get an alert on the due day itself.">
+              <Select value={form.remind_days} onChange={(e) => setForm({ ...form, remind_days: e.target.value })}>
+                <option value="0">Only on the due day</option>
+                <option value="1">1 day before</option>
+                <option value="2">2 days before</option>
+                <option value="3">3 days before</option>
+                <option value="5">5 days before</option>
+                <option value="7">7 days before</option>
+              </Select>
+            </Field>
+          )}
           <Field label="Notes (optional)"><Textarea rows={2} maxLength={1000} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
           {formError && <Alert>{formError}</Alert>}
         </form>

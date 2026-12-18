@@ -69,6 +69,20 @@ Optional, for the AI assistant only (Production, Sensitive). Without it the assi
 
 Privacy: with the AI on, each question sends a summary of that user's own finances (monthly totals, categories, goals, debts, bills, recent large expenses) and the tools' results to Google. On Google's free tier that content may be used to improve Google's products and reviewed by people. Leave the key unset to keep everything inside Supabase + Vercel. If the free limit is reached, the assistant falls back to its built-in answers.
 
+Due-date alerts (EMIs, cards, loans and recurring bills). Already set in Vercel:
+
+| Name | Value |
+| --- | --- |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Web Push public key (safe in the browser) |
+| `VAPID_PRIVATE_KEY` | Web Push private key (Production, Sensitive) |
+| `DUE_ALERTS_TOKEN` | Random token for the `due_push_jobs()` database function; its SHA-256 is stored in `public.cron_tokens`. To rotate it, set a new value here and update the hash |
+| `CRON_SECRET` | Vercel Cron sends it to `/api/cron/*`; other callers get 401 |
+
+How alerts reach the user:
+* **Phone / desktop notifications**: a Vercel Cron (`/api/cron/due-alerts`, daily 03:30 UTC = 9:00 IST) sends one Web Push per device on the due day and on the "remind me" day. iPhone needs the app added to the Home Screen first (iOS 16.4+).
+* **Calendar subscription**: `/api/calendar/feed/<token>.ics`, a private link per user (Payoff page → "Sync due dates to your calendar") with reminders 48 h and 24 h before each due date. Works with Apple Calendar, Google Calendar (Android; set notifications on the calendar, since Google ignores reminders in subscribed calendars) and Outlook (Windows).
+* **In-app banner** on every page when a payment is near, today or overdue, with "Mark paid".
+
 Never put any of these in a `NEXT_PUBLIC_` variable or in browser code, and never add the database password.
 Account deletion runs through a locked-down database function and needs no secret key.
 

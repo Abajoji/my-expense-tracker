@@ -90,6 +90,8 @@ export interface Debt {
   apr: number;
   min_payment: number;
   due_day: number | null;
+  remind_days?: number; // days before the due day for a heads-up alert (0 = only on the day)
+  last_paid_on?: string | null; // yyyy-MM-dd, set by "Mark paid"
   notes: string | null;
   created_at: string;
 }

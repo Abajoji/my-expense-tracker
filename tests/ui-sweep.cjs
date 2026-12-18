@@ -48,6 +48,12 @@ const problems = [];
       await tryClick('button[aria-label="Close assistant"]', 'assistant close');
       await go('/transactions');
       if (dataset === 'full') { await tryClick('li button.text-left', 'edit transaction'); await esc(); }
+      await go('/payoff');
+      if (dataset === 'full') {
+        await tryClick('button:has-text("Create my calendar link")', 'calendar link'); await p.waitForTimeout(500); await check('calendar link created');
+        await tryClick('button:has-text("Mark paid")', 'mark paid'); await p.waitForTimeout(500); await check('marked paid');
+        await tryClick('button[aria-label="Edit debt"]', 'edit debt'); await check('debt form with remind'); await esc();
+      }
       await go('/insights');
       for (const t of ['Categories', 'Budget vs actual', 'Monthly summary']) { await tryClick(`button:has-text("${t}")`, 'insights ' + t); }
       await tryClick('button[aria-label="Previous month"]', 'insights prev month');

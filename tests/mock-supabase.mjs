@@ -50,6 +50,7 @@ function makeFull() {
     debts: [
       { id: uuid(), user_id: UID, name: "Card", kind: "credit_card", balance: "3000.00", apr: "36.000", min_payment: "90.00", due_day: 5, notes: null, created_at: "2026-01-01", updated_at: "2026-01-01" },
       { id: uuid(), user_id: UID, name: "Underwater loan", kind: "loan", balance: "100000.00", apr: "40.000", min_payment: "10.00", due_day: null, notes: "grows", created_at: "2026-01-02", updated_at: "2026-01-02" },
+      { id: uuid(), user_id: UID, name: "Car EMI with a very long lender name that keeps going", kind: "emi", balance: "250000.00", apr: "9.000", min_payment: "12500.00", due_day: new Date(Date.now() + 86400000).getDate(), remind_days: 2, last_paid_on: null, notes: null, created_at: "2026-01-04", updated_at: "2026-01-04" },
       { id: uuid(), user_id: UID, name: "Zero", kind: "emi", balance: "0.00", apr: "0.000", min_payment: "0.00", due_day: null, notes: null, created_at: "2026-01-03", updated_at: "2026-01-03" },
     ],
   };
@@ -102,7 +103,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, rows, { "content-range": `0-${Math.max(0, rows.length - 1)}/${rows.length}` });
   }
   if (req.method === "POST") {
-    const items = (Array.isArray(body) ? body : [body]).map((r) => ({ id: uuid(), user_id: UID, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...r }));
+    const items = (Array.isArray(body) ? body : [body]).map((r) => ({ id: uuid(), user_id: UID, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...(t === "calendar_feeds" ? { token: "a".repeat(64) } : {}), ...r }));
     db[t].push(...items);
     return send(res, 201, single ? items[0] : items);
   }

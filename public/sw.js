@@ -1,7 +1,7 @@
 /* My Expense Tracker service worker.
  * Caches only the static app shell (JS/CSS/icons) for fast loads and an offline page.
  * Financial data and auth requests are never cached. */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `static-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 
@@ -45,4 +45,32 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
   }
+});
+
+// Due-date alerts (Web Push). The payload is a short title/body built by the daily cron.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data ? event.data.text() : "" }; }
+  const title = data.title || "Payment reminder";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || "You have a payment due.",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: "due-alert",
+      renotify: true,
+      data: { url: data.url || "/payoff" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/payoff", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) if (c.url.startsWith(self.location.origin) && "focus" in c) { c.navigate(url); return c.focus(); }
+      return self.clients.openWindow(url);
+    }),
+  );
 });
