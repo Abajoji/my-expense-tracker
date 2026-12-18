@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test tests/calc.test.ts tests/agent-tools.test.ts tests/due-dates.test.ts",
+    "test": "tsx --test tests/calc.test.ts tests/agent-tools.test.ts tests/due-dates.test.ts tests/money-plan.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

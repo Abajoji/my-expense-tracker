@@ -21,6 +21,8 @@ function makeFull() {
     tx.push({ type: "income", amount: 5000, category_id: C(4), description: "Salary", transaction_date: daysAgo(base + 2) });
     tx.push({ type: "expense", amount: 1500, category_id: C(2), description: "Rent", transaction_date: daysAgo(base + 3) });
     tx.push({ type: "expense", amount: 300 + m * 20, category_id: C(1), description: "Groceries", transaction_date: daysAgo(base + 5) });
+    if (m < 5) tx.push({ type: "expense", amount: 649, category_id: null, description: `NETFLIX.COM ${1000 + m}`, transaction_date: daysAgo(base + 8) });
+    if (m % 2 === 0) tx.push({ type: "income", amount: 750 + m * 10, category_id: C(5), description: "Freelance logo", transaction_date: daysAgo(base + 9) });
     tx.push({ type: "expense", amount: m === 0 ? 900 : 120, category_id: C(6), description: "Shopping", transaction_date: daysAgo(base + 1) });
   }
   tx.push({ type: "expense", amount: 42.5, category_id: null, description: "Uncategorized thing", transaction_date: daysAgo(0) });

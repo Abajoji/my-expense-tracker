@@ -4,7 +4,7 @@ import { Logo } from "@/components/logo";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, ArrowLeftRight, Tags, PiggyBank, Target, Repeat, BarChart3, Settings, CreditCard, Lightbulb, Plus, LogOut, MoreHorizontal,
+  Home, ArrowLeftRight, Tags, PiggyBank, Target, Repeat, BarChart3, Settings, CreditCard, Lightbulb, Plus, LogOut, MoreHorizontal, Wallet, Sprout,
 } from "lucide-react";
 import { cx, Spinner } from "./ui";
 import { useApp } from "./app-context";
@@ -13,19 +13,30 @@ import { AssistantButton } from "./assistant";
 import { SafeBoundary } from "./safe-boundary";
 import { DueAlerts } from "./due-alerts";
 
-const NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
-  { href: "/insights", label: "Insights", icon: Lightbulb },
-  { href: "/budgets", label: "Budgets", icon: PiggyBank },
-  { href: "/goals", label: "Goals", icon: Target },
-  { href: "/recurring", label: "Recurring", icon: Repeat },
-  { href: "/payoff", label: "Payoff planner", icon: CreditCard },
-  { href: "/reports", label: "Reports", icon: BarChart3 },
-  { href: "/categories", label: "Categories", icon: Tags },
-  { href: "/settings", label: "Settings", icon: Settings },
+const GROUPS = [
+  { title: "Everyday", items: [
+    { href: "/dashboard", label: "Home", icon: Home },
+    { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
+    { href: "/plan", label: "Money plan", icon: Wallet },
+    { href: "/recurring", label: "Bills & repeats", icon: Repeat },
+  ] },
+  { title: "Plan & grow", items: [
+    { href: "/grow", label: "Grow money", icon: Sprout },
+    { href: "/goals", label: "Goals", icon: Target },
+    { href: "/budgets", label: "Budgets", icon: PiggyBank },
+    { href: "/payoff", label: "EMIs & cards", icon: CreditCard },
+  ] },
+  { title: "Look back", items: [
+    { href: "/insights", label: "Insights", icon: Lightbulb },
+    { href: "/reports", label: "Reports", icon: BarChart3 },
+  ] },
+  { title: "Setup", items: [
+    { href: "/categories", label: "Categories", icon: Tags },
+    { href: "/settings", label: "Settings", icon: Settings },
+  ] },
 ];
-const MOBILE_PRIMARY = ["/dashboard", "/transactions", "/insights"];
+const NAV = GROUPS.flatMap((g) => g.items);
+const MOBILE_PRIMARY = ["/dashboard", "/transactions", "/plan"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -60,18 +71,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Plus className="size-4" /> Add transaction <kbd className="ml-1 rounded border border-accent-fg/30 px-1 text-[10px] opacity-70">N</kbd>
           </button>
         </div>
-        <nav className="flex-1 space-y-0.5 px-3">
-          {NAV.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={cx(
-                "flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition",
-                active(href) ? "bg-surface-2 font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]" : "text-muted hover:bg-surface-2 hover:text-text",
-              )}
-            >
-              <Icon className="size-4" /> {label}
-            </Link>
+        <nav className="flex-1 space-y-4 overflow-y-auto px-3">
+          {GROUPS.map((g) => (
+            <div key={g.title} className="space-y-0.5">
+              <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted/70">{g.title}</div>
+              {g.items.map(({ href, label, icon: Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className={cx(
+                    "flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition",
+                    active(href) ? "bg-surface-2 font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]" : "text-muted hover:bg-surface-2 hover:text-text",
+                  )}
+                >
+                  <Icon className="size-4" /> {label}
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="border-t border-border p-3">
@@ -111,7 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Plus className="size-6" />
             </button>
           </div>
-          {NAV.filter((n) => n.href === "/insights").map(({ href, label, icon: Icon }) => (
+          {NAV.filter((n) => n.href === "/plan").map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href} className={cx("flex flex-col items-center gap-0.5 text-[10px]", active(href) ? "text-accent" : "text-muted")}>
               <Icon className="size-5" /> {label}
             </Link>
@@ -125,11 +141,24 @@ export function AppShell({ children }: { children: ReactNode }) {
       {moreOpen && (
         <div className="fixed inset-0 z-20 lg:hidden" onClick={() => setMoreOpen(false)}>
           <div className="absolute inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] rounded-2xl border border-border bg-surface p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            {NAV.filter((n) => !MOBILE_PRIMARY.includes(n.href)).map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} onClick={() => setMoreOpen(false)} className={cx("flex items-center gap-3 rounded-xl px-3 py-3 text-sm", active(href) ? "bg-surface-2 font-medium" : "text-text")}>
-                <Icon className="size-4 text-muted" /> {label}
-              </Link>
-            ))}
+            <div className="max-h-[60dvh] space-y-3 overflow-y-auto p-1">
+              {GROUPS.map((g) => {
+                const items = g.items.filter((n) => !MOBILE_PRIMARY.includes(n.href));
+                if (!items.length) return null;
+                return (
+                  <div key={g.title}>
+                    <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">{g.title}</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {items.map(({ href, label, icon: Icon }) => (
+                        <Link key={href} href={href} onClick={() => setMoreOpen(false)} className={cx("flex items-center gap-2.5 rounded-xl border px-3 py-3 text-sm", active(href) ? "border-accent/50 bg-surface-2 font-medium text-accent" : "border-border text-text")}>
+                          <Icon className="size-4 shrink-0 text-accent" /> <span className="truncate">{label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
             <form action="/auth/signout" method="post">
               <button className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-expense">
                 <LogOut className="size-4" /> Log out

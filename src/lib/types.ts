@@ -76,6 +76,12 @@ export interface UserSettings {
   payoff_extra?: number | string;
   payoff_strategy?: "avalanche" | "snowball";
   monthly_email?: boolean;
+  split_needs?: number;
+  split_wants?: number;
+  split_savings?: number;
+  cash_savings?: number | string | null;
+  risk_level?: "low" | "medium" | "high" | null;
+  invest_years?: number | null;
 }
 
 export type DebtKind = "credit_card" | "emi" | "loan" | "other";

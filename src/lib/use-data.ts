@@ -2,16 +2,17 @@
 import { useEffect, useState } from "react";
 import { createClient } from "./supabase/client";
 import { fetchTransactions, errorMessage } from "./data";
-import type { Budget, RecurringTransaction, SavingsGoal, Transaction } from "./types";
+import type { Budget, Debt, RecurringTransaction, SavingsGoal, Transaction } from "./types";
 import { useApp } from "@/components/app-context";
 
-type Key = "transactions" | "budgets" | "goals" | "recurring";
+type Key = "transactions" | "budgets" | "goals" | "recurring" | "debts";
 
 export interface DataState {
   transactions: Transaction[];
   budgets: Budget[];
   goals: SavingsGoal[];
   recurring: RecurringTransaction[];
+  debts: Debt[];
   loading: boolean;
   error: string;
 }
@@ -27,14 +28,14 @@ const num = <T extends object>(rows: T[] | null, keys: string[]): T[] =>
 export function useData(keys: Key[]): DataState {
   const supabase = createClient();
   const { version } = useApp();
-  const [state, setState] = useState<DataState>({ transactions: [], budgets: [], goals: [], recurring: [], loading: true, error: "" });
+  const [state, setState] = useState<DataState>({ transactions: [], budgets: [], goals: [], recurring: [], debts: [], loading: true, error: "" });
   const sig = keys.join(",");
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [transactions, budgets, goals, recurring] = await Promise.all([
+        const [transactions, budgets, goals, recurring, debts] = await Promise.all([
           keys.includes("transactions") ? fetchTransactions(supabase) : Promise.resolve([]),
           keys.includes("budgets")
             ? supabase.from("budgets").select("*").then(({ data, error }) => { if (error) throw error; return num<Budget>(data, ["amount"]); })
@@ -45,8 +46,11 @@ export function useData(keys: Key[]): DataState {
           keys.includes("recurring")
             ? supabase.from("recurring_transactions").select("*").order("next_due_date").then(({ data, error }) => { if (error) throw error; return num<RecurringTransaction>(data, ["amount"]); })
             : Promise.resolve([]),
+          keys.includes("debts")
+            ? supabase.from("debts").select("*").order("created_at").then(({ data, error }) => { if (error) throw error; return num<Debt>(data, ["balance", "apr", "min_payment"]); })
+            : Promise.resolve([]),
         ]);
-        if (!cancelled) setState({ transactions, budgets, goals, recurring, loading: false, error: "" });
+        if (!cancelled) setState({ transactions, budgets, goals, recurring, debts, loading: false, error: "" });
       } catch (e) {
         if (!cancelled) setState((s) => ({ ...s, loading: false, error: errorMessage(e) }));
       }

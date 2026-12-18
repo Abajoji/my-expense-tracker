@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { differenceInCalendarDays, parseISO, startOfMonth, endOfMonth } from "date-fns";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Repeat, Wallet, PiggyBank, Target, Plus, TrendingUp, CalendarClock } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Repeat, Wallet, PiggyBank, Target, Plus, TrendingUp, CalendarClock, Sprout } from "lucide-react";
 import { SavingsPaceCard } from "@/components/savings-pace";
 import { BudgetBar } from "@/components/budget-bars";
 import { CountUp } from "@/components/count-up";
@@ -18,6 +18,8 @@ import { byCategory, byDay, byMonth, totals } from "@/lib/calc";
 import { iso, rangeFor, todayISO, type DateRange, type PeriodKey } from "@/lib/periods";
 import { budgetStatuses } from "@/lib/budget";
 import { pct } from "@/lib/format";
+import { safeToSpend } from "@/lib/money-plan";
+import { SafeToSpendCard } from "@/components/safe-to-spend";
 
 function Stat({ label, value, sub, icon, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: React.ReactNode; tone?: "income" | "expense" }) {
   return (
@@ -33,8 +35,8 @@ function Stat({ label, value, sub, icon, tone }: { label: string; value: React.R
 }
 
 export default function DashboardPage() {
-  const { money, categories, date, openAdd, profile } = useApp();
-  const { transactions, budgets, goals, recurring, loading, error } = useData(["transactions", "budgets", "goals", "recurring"]);
+  const { money, categories, date, openAdd, profile, settings } = useApp();
+  const { transactions, budgets, goals, recurring, debts, loading, error } = useData(["transactions", "budgets", "goals", "recurring", "debts"]);
   const [period, setPeriod] = useState<PeriodKey>("month");
   const [custom, setCustom] = useState<DateRange>(rangeFor("month"));
   const range = rangeFor(period, custom);
@@ -58,8 +60,9 @@ export default function DashboardPage() {
     const unusual = unusualSpending({ transactions, categories }, now);
     const bills = upcomingBills(recurring, now, 14).filter((r) => r.type === "expense");
     const trend = savingsTrend(transactions, categories, now);
-    return { inRange, t, all, statuses, overall, exceeded, ieData, goalTarget, goalSaved, due, unusual, bills, trend, cats: byCategory(inRange, categories) };
-  }, [transactions, budgets, goals, recurring, categories, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
+    const safe = safeToSpend({ transactions, recurring, debts, avgIncome: trend.current?.avgIncome ?? null, savingsPct: settings.split_savings ?? 20 }, now);
+    return { inRange, t, all, statuses, overall, exceeded, ieData, goalTarget, goalSaved, due, unusual, bills, trend, safe, cats: byCategory(inRange, categories) };
+  }, [transactions, budgets, goals, recurring, debts, categories, settings.split_savings, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <div className="flex justify-center py-24"><Spinner /></div>;
 
@@ -94,12 +97,6 @@ export default function DashboardPage() {
       />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
 
-      {alerts.length > 0 && (
-        <div className="mb-6 space-y-2">
-          {alerts.slice(0, 3)}
-          {alerts.length > 3 && <Link href="/insights" className="block text-xs text-muted hover:text-text">+ {alerts.length - 3} more in Insights</Link>}
-        </div>
-      )}
 
       {empty ? (
         <Card>
@@ -117,6 +114,24 @@ export default function DashboardPage() {
         </Card>
       ) : (
         <div className="space-y-6">
+          <div className="grid gap-3 md:grid-cols-[1.3fr_1fr]">
+            <SafeToSpendCard s={view.safe} compact />
+            <Card className="p-4">
+              <div className="text-sm font-semibold">Quick actions</div>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                <button onClick={() => openAdd("expense")} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 hover:bg-surface-2"><ArrowUpRight className="size-4 text-expense" /> Add expense</button>
+                <button onClick={() => openAdd("income")} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 hover:bg-surface-2"><ArrowDownRight className="size-4 text-income" /> Add income</button>
+                <Link href="/plan" className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 hover:bg-surface-2"><Wallet className="size-4 text-accent" /> Money plan</Link>
+                <Link href="/grow" className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 hover:bg-surface-2"><Sprout className="size-4 text-accent" /> Grow money</Link>
+              </div>
+            </Card>
+          </div>
+          {alerts.length > 0 && (
+            <div className="space-y-2">
+              {alerts.slice(0, 3)}
+              {alerts.length > 3 && <Link href="/insights" className="block text-xs text-muted hover:text-text">+ {alerts.length - 3} more in Insights</Link>}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Income" value={<CountUp value={view.t.income} format={(n) => money(n)} />} icon={<ArrowDownRight className="size-4" />} tone="income" sub="Selected period" />
             <Stat label="Expenses" value={<CountUp value={view.t.expense} format={(n) => money(n)} />} icon={<ArrowUpRight className="size-4" />} tone="expense" sub="Selected period" />

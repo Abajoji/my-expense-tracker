@@ -57,6 +57,14 @@ const problems = [];
       await go('/insights');
       for (const t of ['Categories', 'Budget vs actual', 'Monthly summary']) { await tryClick(`button:has-text("${t}")`, 'insights ' + t); }
       await tryClick('button[aria-label="Previous month"]', 'insights prev month');
+      await go('/plan');
+      try { await p.getByRole('button', { name: 'This month', exact: true }).first().click({ timeout: 1500 }); await check('plan this month'); } catch {}
+      try { await p.getByLabel(/needs %/i).fill('70'); await check('plan split invalid'); } catch {}
+      if (dataset === 'full') await tryClick('button:has-text("Track as bill")', 'track subscription').catch(() => {});
+      await go('/grow');
+      try { await p.getByPlaceholder('0', { exact: true }).fill('99999999999'); await p.locator('body').click({ position: { x: 5, y: 5 } }); await check('grow huge cash'); } catch {}
+      try { await p.getByRole('button', { name: 'Buy more', exact: true }).click({ timeout: 1500 }); await check('grow risk high'); } catch {}
+      try { await p.getByPlaceholder('e.g. 2000').fill('5000'); await check('grow prepay'); } catch {}
       await go('/budgets');
       await go('/goals');
       await tryClick('button:has-text("New goal"), button:has-text("Create goal")', 'new goal'); await esc();
