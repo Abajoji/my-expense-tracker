@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { differenceInCalendarDays, parseISO, startOfMonth, endOfMonth } from "date-fns";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Repeat, Wallet, PiggyBank, Target, Plus, TrendingUp, CalendarClock, Sprout } from "lucide-react";
+import { differenceInCalendarDays, format, parseISO, startOfMonth, endOfMonth } from "date-fns";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Repeat, Wallet, PiggyBank, Target, TrendingUp, CalendarClock } from "lucide-react";
 import { SavingsPaceCard } from "@/components/savings-pace";
 import { BudgetBar } from "@/components/budget-bars";
 import { CountUp } from "@/components/count-up";
@@ -11,14 +11,16 @@ import { unusualSpending, upcomingBills } from "@/lib/assistant";
 import { FREQUENCY_LABELS } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { PeriodFilter } from "@/components/period-filter";
-import { Alert, Button, Card, CardHeader, EmptyState, PageHeader, Progress, Spinner } from "@/components/ui";
+import { Alert, Card, CardHeader, PageHeader, Progress, Spinner } from "@/components/ui";
 import { CategoryDonut, IncomeExpenseBars } from "@/components/charts/charts";
 import { useData } from "@/lib/use-data";
 import { byCategory, byDay, byMonth, totals } from "@/lib/calc";
 import { iso, rangeFor, todayISO, type DateRange, type PeriodKey } from "@/lib/periods";
 import { budgetStatuses } from "@/lib/budget";
 import { pct } from "@/lib/format";
-import { safeToSpend } from "@/lib/money-plan";
+import { nextBill, safeToSpend } from "@/lib/money-plan";
+import { QuickAddBox } from "@/components/quick-add";
+import { Onboarding } from "@/components/onboarding";
 import { SafeToSpendCard } from "@/components/safe-to-spend";
 
 function Stat({ label, value, sub, icon, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: React.ReactNode; tone?: "income" | "expense" }) {
@@ -35,7 +37,7 @@ function Stat({ label, value, sub, icon, tone }: { label: string; value: React.R
 }
 
 export default function DashboardPage() {
-  const { money, categories, date, openAdd, profile, settings } = useApp();
+  const { money, categories, date, profile, settings } = useApp();
   const { transactions, budgets, goals, recurring, debts, loading, error } = useData(["transactions", "budgets", "goals", "recurring", "debts"]);
   const [period, setPeriod] = useState<PeriodKey>("month");
   const [custom, setCustom] = useState<DateRange>(rangeFor("month"));
@@ -60,9 +62,12 @@ export default function DashboardPage() {
     const unusual = unusualSpending({ transactions, categories }, now);
     const bills = upcomingBills(recurring, now, 14).filter((r) => r.type === "expense");
     const trend = savingsTrend(transactions, categories, now);
-    const safe = safeToSpend({ transactions, recurring, debts, avgIncome: trend.current?.avgIncome ?? null, savingsPct: settings.split_savings ?? 20 }, now);
-    return { inRange, t, all, statuses, overall, exceeded, ieData, goalTarget, goalSaved, due, unusual, bills, trend, safe, cats: byCategory(inRange, categories) };
-  }, [transactions, budgets, goals, recurring, debts, categories, settings.split_savings, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
+    const safe = safeToSpend({ transactions, recurring, debts, avgIncome: trend.current?.avgIncome ?? null, savingsPct: settings.split_savings ?? 20, paydayDay: settings.payday_day ?? null, monthlyIncome: settings.monthly_income != null ? Number(settings.monthly_income) : null }, now);
+    const todayTx = transactions.filter((x) => x.transaction_date === today);
+    const todaySpent = todayTx.filter((x) => x.type === "expense").reduce((sum, x) => sum + Number(x.amount), 0);
+    const next = nextBill(recurring, debts, now);
+    return { inRange, t, all, statuses, overall, exceeded, ieData, goalTarget, goalSaved, due, unusual, bills, trend, safe, todayTx, todaySpent, next, cats: byCategory(inRange, categories) };
+  }, [transactions, budgets, goals, recurring, debts, categories, settings.split_savings, settings.payday_day, settings.monthly_income, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <div className="flex justify-center py-24"><Spinner /></div>;
 
@@ -98,34 +103,47 @@ export default function DashboardPage() {
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
 
 
-      {empty ? (
-        <Card>
-          <EmptyState
-            icon={<Wallet className="size-6" />}
-            title="No transactions yet"
-            body="Add your first income or expense to see your financial overview. Nothing is pre-filled — everything here comes from what you enter."
-            action={
-              <div className="flex gap-2">
-                <Button onClick={() => openAdd("expense")}><Plus className="size-4" /> Add expense</Button>
-                <Button variant="secondary" onClick={() => openAdd("income")}>Add income</Button>
-              </div>
-            }
-          />
-        </Card>
+      {!settings.onboarded_at && empty ? (
+        <Onboarding />
       ) : (
-        <div className="space-y-6">
-          <div className="grid gap-3 md:grid-cols-[1.3fr_1fr]">
-            <SafeToSpendCard s={view.safe} compact />
-            <Card className="p-4">
-              <div className="text-sm font-semibold">Quick actions</div>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                <button onClick={() => openAdd("expense")} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 hover:bg-surface-2"><ArrowUpRight className="size-4 text-expense" /> Add expense</button>
-                <button onClick={() => openAdd("income")} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 hover:bg-surface-2"><ArrowDownRight className="size-4 text-income" /> Add income</button>
-                <Link href="/plan" className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 hover:bg-surface-2"><Wallet className="size-4 text-accent" /> Money plan</Link>
-                <Link href="/grow" className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 hover:bg-surface-2"><Sprout className="size-4 text-accent" /> Grow money</Link>
-              </div>
+        <div className="mb-6 space-y-3">
+          <SafeToSpendCard s={view.safe} />
+          <QuickAddBox history={transactions} />
+          <div className="grid gap-3 md:grid-cols-2">
+            <Card>
+              <CardHeader title="Today" subtitle={view.todayTx.length ? `${money(view.todaySpent)} spent` : undefined} />
+              {view.todayTx.length ? (
+                <ul className="divide-y divide-border px-5 pb-2">
+                  {view.todayTx.slice(0, 6).map((t) => (
+                    <li key={t.id} className="flex items-center gap-3 py-2.5">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: categories.find((c) => c.id === t.category_id)?.color ?? "#94a3b8" }} />
+                      <span className="min-w-0 flex-1 truncate text-sm">{t.description}</span>
+                      <span className={`text-sm font-semibold tabular ${t.type === "income" ? "text-income" : ""}`}>{t.type === "income" ? "+" : "−"}{money(t.amount)}</span>
+                    </li>
+                  ))}
+                  {view.todayTx.length > 6 && <li className="py-2 text-xs text-muted"><Link href="/transactions">+ {view.todayTx.length - 6} more</Link></li>}
+                </ul>
+              ) : <p className="px-5 pb-5 text-sm text-muted">Nothing added today yet.</p>}
+            </Card>
+            <Card className="p-5">
+              <div className="flex items-center justify-between"><span className="text-sm font-semibold">Next bill</span><Link href="/recurring" className="text-xs text-muted hover:text-text">All bills</Link></div>
+              {view.next ? (
+                <div className="mt-3 flex items-center gap-3">
+                  <CalendarClock className="size-5 shrink-0 text-accent" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium">{view.next.name}</div>
+                    <div className="text-xs text-muted">{view.next.date < todayISO() ? <span className="text-expense">overdue since {date(view.next.date)}</span> : view.next.date === todayISO() ? <span className="text-warn">due today</span> : `due ${format(parseISO(view.next.date), "EEEE, d MMM")}`}</div>
+                  </div>
+                  <span className="font-semibold tabular">{money(view.next.amount)}</span>
+                </div>
+              ) : <p className="mt-3 text-sm text-muted">No bills set up. Add rent, EMIs or subscriptions in <Link href="/recurring" className="text-accent">Bills & repeats</Link> to get reminders.</p>}
             </Card>
           </div>
+        </div>
+      )}
+
+      {empty ? null : (
+        <div className="space-y-6">
           {alerts.length > 0 && (
             <div className="space-y-2">
               {alerts.slice(0, 3)}

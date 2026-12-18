@@ -165,7 +165,7 @@ export default function PayoffPage() {
                 <div className="min-w-0 flex-1">
                   <h3 className="text-sm font-semibold">Due-date alerts</h3>
                   <p className="mt-1 text-xs text-muted">
-                    {push === "on" ? "On for this device. You'll get a notification around 9 AM on each due day, plus the heads-up you chose for each debt."
+                    {push === "on" ? "On for this device. You'll get a notification around 8 AM on each due day, plus the heads-up you chose for each debt."
                       : push === "needs-install" ? "On iPhone, alerts work once the app is on your Home Screen: tap Share, then \"Add to Home Screen\", open it from there and come back here."
                       : push === "denied" ? "Notifications are blocked for this site. Allow them in your browser or phone settings, then come back here."
                       : push === "unsupported" ? "This browser can't show alerts. Use \"Sync due dates to your calendar\" below instead."

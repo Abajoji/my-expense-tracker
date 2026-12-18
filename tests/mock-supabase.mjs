@@ -31,7 +31,7 @@ function makeFull() {
   const transactions = tx.map((t) => ({ id: uuid(), user_id: UID, payment_method: null, notes: null, recurring_id: null, receipt_path: null, created_at: t.transaction_date + "T10:00:00Z", updated_at: t.transaction_date, ...t }));
   return {
     profiles: [{ id: UID, email: "test@example.test", display_name: "Test User With A Long Display Name" }],
-    user_settings: [{ user_id: UID, currency: "INR", date_format: "dd/MM/yyyy", theme: "dark", payoff_extra: "200.00", payoff_strategy: "avalanche", monthly_email: false, last_summary_month: null }],
+    user_settings: [{ user_id: UID, currency: "INR", date_format: "dd/MM/yyyy", theme: "dark", payoff_extra: "200.00", payoff_strategy: "avalanche", monthly_email: false, last_summary_month: null, payday_day: 1, monthly_income: null, onboarded_at: "2026-12-01T00:00:00Z", morning_checkin: false, split_needs: 50, split_wants: 30, split_savings: 20 }],
     categories: cats,
     transactions,
     budgets: [
@@ -60,7 +60,7 @@ function makeFull() {
 function makeEmpty() {
   return {
     profiles: [{ id: UID, email: "test@example.test", display_name: null }],
-    user_settings: [{ user_id: UID, currency: "USD", date_format: "MM/dd/yyyy", theme: "dark", payoff_extra: "0.00", payoff_strategy: "avalanche", monthly_email: false, last_summary_month: null }],
+    user_settings: [{ user_id: UID, currency: "USD", date_format: "MM/dd/yyyy", theme: "dark", payoff_extra: "0.00", payoff_strategy: "avalanche", monthly_email: false, last_summary_month: null, payday_day: null, monthly_income: null, onboarded_at: null, morning_checkin: false, split_needs: 50, split_wants: 30, split_savings: 20 }],
     categories: [], transactions: [], budgets: [], savings_goals: [], recurring_transactions: [], debts: [],
   };
 }

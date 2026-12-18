@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { enablePush, pushState, type PushState } from "@/lib/push-client";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Download, Monitor, Moon, Sun, Smartphone } from "lucide-react";
@@ -32,6 +34,52 @@ export default function SettingsPage() {
   const [confirmEmail, setConfirmEmail] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [wipeOpen, setWipeOpen] = useState(false);
+  const [wipeText, setWipeText] = useState("");
+  const [wipeError, setWipeError] = useState("");
+  const [wiping, setWiping] = useState(false);
+  const [payday, setPayday] = useState(settings.payday_day ? String(settings.payday_day) : "");
+  const [usualPay, setUsualPay] = useState(settings.monthly_income != null ? String(Number(settings.monthly_income)) : "");
+  const [push, setPush] = useState<PushState>("unsupported");
+  useEffect(() => { pushState().then(setPush).catch(() => {}); }, []);
+
+  async function savePayday() {
+    const d = payday.trim() === "" ? null : /^\d{1,2}$/.test(payday.trim()) && Number(payday) >= 1 && Number(payday) <= 31 ? Number(payday) : undefined;
+    const m = usualPay.trim() === "" ? null : /^\d{1,12}(\.\d{1,2})?$/.test(usualPay.replace(/,/g, "").trim()) ? Number(usualPay.replace(/,/g, "")) : undefined;
+    if (d === undefined) return toast("Payday must be a day of the month, 1 to 31", "error");
+    if (m === undefined) return toast("Monthly pay must be a number", "error");
+    if (d === (settings.payday_day ?? null) && m === (settings.monthly_income != null ? Number(settings.monthly_income) : null)) return;
+    await updateSetting({ payday_day: d, monthly_income: m });
+  }
+
+  async function toggleCheckin(on: boolean) {
+    if (on && push !== "on") {
+      const err = await enablePush(userId);
+      if (err) return toast(err, "error");
+      setPush("on");
+    }
+    await updateSetting({ morning_checkin: on });
+  }
+
+  async function wipeData() {
+    setWipeError("");
+    if (wipeText !== "DELETE") return setWipeError("Type DELETE in capitals to confirm.");
+    setWiping(true);
+    try {
+      await removeAllReceipts(supabase, userId);
+    } catch (e) {
+      setWiping(false);
+      return setWipeError(`Couldn't remove your receipt photos: ${errorMessage(e)}`);
+    }
+    const { error } = await supabase.rpc("delete_my_data", { confirm: "DELETE" });
+    setWiping(false);
+    if (error) return setWipeError(errorMessage(error));
+    setWipeOpen(false);
+    setSettings({ ...settings, onboarded_at: null, cash_savings: null, monthly_income: null, payday_day: null });
+    toast("All your data was deleted. Your account is still here.");
+    notifyChange();
+    router.push("/dashboard");
+  }
 
 
   const [sendingPreview, setSendingPreview] = useState(false);
@@ -179,6 +227,22 @@ export default function SettingsPage() {
         </Card>
 
         <Card>
+          <CardHeader title="Payday & daily check-in" subtitle="Safe to spend is counted to your next payday." />
+          <div className="space-y-4 p-5">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Payday (day of month)"><Input inputMode="numeric" value={payday} onChange={(e) => setPayday(e.target.value)} onBlur={savePayday} placeholder="e.g. 1" /></Field>
+              <Field label="Usual monthly pay" hint="Used until you've added a month of income."><Input inputMode="decimal" value={usualPay} onChange={(e) => setUsualPay(e.target.value)} onBlur={savePayday} placeholder="optional" /></Field>
+            </div>
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={!!settings.morning_checkin} disabled={push === "unsupported" || push === "denied" || push === "needs-install"} onChange={(e) => toggleCheckin(e.target.checked)} />
+              <span>Morning check-in around 8 AM: &quot;{settings.currency === "INR" ? "₹420" : "$42"} safe to spend today. Rent due Friday.&quot;
+                <span className="block text-xs text-muted">{push === "needs-install" ? "On iPhone, add the app to your Home Screen first, then turn this on from there." : push === "denied" ? "Notifications are blocked for this site in your browser settings." : push === "unsupported" ? "This browser can't show notifications." : "Turning it on also turns on notifications for this device."}</span>
+              </span>
+            </label>
+          </div>
+        </Card>
+
+        <Card>
           <CardHeader title="Monthly summary email" subtitle="On the 1st of each month, get last month's income, spending, top categories, unusual spending, budgets, goals and upcoming bills." />
           <div className="space-y-3 p-5">
             <label className="flex items-center gap-3 text-sm">
@@ -204,7 +268,9 @@ export default function SettingsPage() {
           <div className="flex flex-wrap gap-2 p-5">
             <Button variant="secondary" onClick={() => exportAll("xlsx")} loading={exporting}><Download className="size-4" /> Export all (Excel)</Button>
             <Button variant="secondary" onClick={() => exportAll("csv")} disabled={exporting}><Download className="size-4" /> Transactions (CSV)</Button>
+            <Button variant="ghost" onClick={() => { setWipeOpen(true); setWipeText(""); setWipeError(""); }}>Delete my data…</Button>
           </div>
+          <p className="px-5 pb-5 text-xs text-muted">No bank linking. No ads. Your data is never sold. <Link href="/privacy" className="text-accent">Privacy</Link></p>
         </Card>
 
         <Card>
@@ -222,6 +288,20 @@ export default function SettingsPage() {
           </div>
         </Card>
       </div>
+
+      <Modal
+        open={wipeOpen}
+        onClose={() => setWipeOpen(false)}
+        title="Delete all your data?"
+        footer={<><Button variant="secondary" onClick={() => setWipeOpen(false)}>Cancel</Button><Button variant="danger" onClick={wipeData} loading={wiping} disabled={wipeText !== "DELETE"}>Delete my data</Button></>}
+      >
+        <div className="space-y-4 text-sm">
+          <p className="text-muted">This permanently deletes every transaction, receipt photo, category, budget, goal, bill and debt. Your login and settings stay. It cannot be undone, so export first if you might want it.</p>
+          <p className="text-muted">Type <b className="text-text">DELETE</b> to confirm.</p>
+          <Input value={wipeText} onChange={(e) => setWipeText(e.target.value)} placeholder="DELETE" autoComplete="off" />
+          {wipeError && <Alert>{wipeError}</Alert>}
+        </div>
+      </Modal>
 
       <Modal
         open={deleteOpen}

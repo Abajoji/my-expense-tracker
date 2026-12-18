@@ -6,13 +6,14 @@ import { createClient } from "@/lib/supabase/client";
 import { transactionSchema, firstError } from "@/lib/validation";
 import { errorMessage } from "@/lib/data";
 import { useApp } from "./app-context";
+import { removeReceipt, uploadReceipt } from "@/lib/receipts";
 
 const NEW = "new:";
 
 /** Editable confirm card for transactions the assistant understood. Saves only when the user taps Save. */
-export function DraftsCard({ items, onDone }: { items: DraftTx[]; onDone: (saved: number, summary: string) => void }) {
+export function DraftsCard({ items, onDone, receipt }: { items: DraftTx[]; onDone: (saved: number, summary: string) => void; receipt?: File | null }) {
   const { userId, categories, refreshCategories, notifyChange, money } = useApp();
-  const [rows, setRows] = useState(() => items.map((i) => ({ ...i, amountText: String(i.amount), cat: i.category_id ?? (i.new_category ? NEW + i.new_category.name : "") })));
+  const [rows, setRows] = useState(() => items.map((i) => ({ ...i, amountText: i.amount ? String(i.amount) : "", cat: i.category_id ?? (i.new_category ? NEW + i.new_category.name : "") })));
   const [state, setState] = useState<"edit" | "saving" | "saved" | "cancelled">("edit");
   const [err, setErr] = useState("");
 
@@ -43,13 +44,24 @@ export function DraftsCard({ items, onDone }: { items: DraftTx[]; onDone: (saved
         if (!parsed.success) { setErr(`${r.description || "Entry"}: ${firstError(parsed.error)}`); setState("edit"); return; }
         payload.push({ ...parsed.data, user_id: userId });
       }
-      const { error } = await supabase.from("transactions").insert(payload);
+      const { data: inserted, error } = await supabase.from("transactions").insert(payload).select("id");
       if (error) throw error;
+      let receiptNote = "";
+      if (receipt && inserted?.length === 1) {
+        try {
+          const path = await uploadReceipt(supabase, userId, inserted[0].id, receipt);
+          const { error: e2 } = await supabase.from("transactions").update({ receipt_path: path }).eq("id", inserted[0].id);
+          if (e2) { await removeReceipt(supabase, path); throw e2; }
+          receiptNote = " Receipt photo attached.";
+        } catch {
+          receiptNote = " (The receipt photo couldn't be attached; you can add it from Transactions.)";
+        }
+      }
       setState("saved");
       if (created.size) await refreshCategories();
       notifyChange();
       const total = payload.reduce((s, p) => s + p.amount, 0);
-      onDone(payload.length, `Saved ${payload.length} ${payload.length === 1 ? "entry" : "entries"} (${money(total)}).`);
+      onDone(payload.length, `Saved ${payload.length} ${payload.length === 1 ? "entry" : "entries"} (${money(total)}).${receiptNote}`);
     } catch (e) {
       setErr(errorMessage(e));
       setState("edit");

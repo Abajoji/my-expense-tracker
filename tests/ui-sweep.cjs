@@ -34,6 +34,15 @@ const problems = [];
       const esc = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(300); };
 
       await go('/dashboard');
+      if (await p.getByText('Save and start').count()) {
+        await check('onboarding');
+        await p.getByPlaceholder('e.g. 1', { exact: true }).fill('25'); await p.getByPlaceholder('e.g. 50000', { exact: true }).fill('40000');
+        await p.getByPlaceholder('Rent', { exact: true }).fill('Rent'); await p.getByPlaceholder('15000', { exact: true }).fill('12000'); await p.getByPlaceholder('5', { exact: true }).fill('5');
+        await p.getByPlaceholder('Emergency fund', { exact: true }).fill('Emergency fund'); await p.getByPlaceholder('100000', { exact: true }).fill('100000');
+        await tryClick('button:has-text("Save and start")', 'onboarding save'); await p.waitForTimeout(1200); await check('after onboarding');
+      }
+      try { await p.getByLabel('Quick add').fill('lunch 120, auto 40'); await p.keyboard.press('Enter'); await p.waitForTimeout(600); await check('quick add drafts'); } catch (e) { problems.push(`[${dataset}/${vp.n}] quick add missing: ${e.message.split('\n')[0]}`); }
+      await tryClick('button:has-text("Save all 2")', 'quick add save'); await p.waitForTimeout(800); await check('quick add saved');
       for (const per of ['Today', 'This week', 'This year']) { try { await p.getByRole('button', { name: per, exact: true }).first().click({ timeout: 1500 }); await check('/dashboard ' + per); } catch {} }
       await p.mouse.click(5, 300); await p.keyboard.press('n'); await check('add modal (N)'); 
       await p.getByLabel(/Amount/).fill('12.50').catch(() => {});
@@ -77,6 +86,8 @@ const problems = [];
       for (const t of ['Quarterly', 'Annual', 'Monthly']) { try { await p.getByRole('button', { name: t, exact: true }).first().click({ timeout: 1500 }); await check('reports ' + t); } catch {} }
       await go('/categories');
       await go('/settings');
+      try { await p.getByLabel('Payday (day of month)').fill('31'); await p.locator('body').click({ position: { x: 5, y: 5 } }); await p.waitForTimeout(400); await check('settings payday'); } catch (e) { problems.push(`[${dataset}/${vp.n}] payday field: ${e.message.split('\n')[0]}`); }
+      await tryClick('button:has-text("Delete my data…")', 'delete my data modal'); await p.getByPlaceholder('DELETE').fill('nope').catch(() => {}); await check('delete modal typed'); await tryClick('button:has-text("Cancel")', 'delete modal cancel');
       await go('/does-not-exist');
       await ctx.close();
     }
@@ -86,7 +97,7 @@ const problems = [];
   const p = await ctx.newPage();
   let where = '';
   p.on('pageerror', (e) => problems.push(`[anon] ${where} PAGEERROR ${e.message.slice(0, 300)}`));
-  for (const path of ['/', '/login', '/signup', '/forgot-password', '/reset-password', '/login?error=x&notice=y', '/dashboard']) { where = path; await p.goto(BASE + path, { waitUntil: 'networkidle' }); await p.waitForTimeout(500); const txt = await p.evaluate(() => document.body.innerText); if (/couldn.t load|didn.t load properly/i.test(txt)) problems.push(`[anon] ${path} ERROR SCREEN`); const o = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (o > 2) problems.push(`[anon] ${path} OVERFLOW ${o}`); }
+  for (const path of ['/', '/login', '/signup', '/forgot-password', '/reset-password', '/login?error=x&notice=y', '/privacy', '/dashboard']) { where = path; await p.goto(BASE + path, { waitUntil: 'networkidle' }); await p.waitForTimeout(500); const txt = await p.evaluate(() => document.body.innerText); if (/couldn.t load|didn.t load properly/i.test(txt)) problems.push(`[anon] ${path} ERROR SCREEN`); const o = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (o > 2) problems.push(`[anon] ${path} OVERFLOW ${o}`); }
   await b.close();
   console.log(problems.length ? [...new Set(problems)].join('\n') : 'NO PROBLEMS');
 })();

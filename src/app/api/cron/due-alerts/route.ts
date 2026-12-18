@@ -2,7 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { sendNotification, setVapidDetails } from "web-push";
+import { parseISO } from "date-fns";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+import { checkinMessage, type CheckinData } from "@/lib/checkin";
 
 export const maxDuration = 60;
 
@@ -17,6 +19,8 @@ function authorized(req: NextRequest) {
  * Vercel Cron calls this once a day. The database function due_push_jobs() (guarded by a token
  * whose hash lives in a locked table) returns one ready-made notification per device that has
  * something due today or within its reminder window, and marks it sent so retries don't repeat.
+ * It also sends the opt-in morning check-in ("₹420 safe to spend today. Rent is due Friday.")
+ * from checkin_jobs(), which returns each opted-in device's own numbers once per local day.
  * No Supabase secret key is needed; only the publishable key plus the token.
  */
 export async function GET(req: NextRequest) {
@@ -48,5 +52,28 @@ export async function GET(req: NextRequest) {
       } else failed++; // never log endpoints or message text
     }
   }
-  return NextResponse.json({ sent, removed, failed });
+  let checkins = 0;
+  const { data: jobs, error: cErr } = await db.rpc("checkin_jobs", { p_token: token });
+  if (!cErr) {
+    for (const job of (jobs ?? []) as { endpoint: string; p256dh: string; auth: string; local_day: string; data: CheckinData }[]) {
+      let msg: { title: string; body: string } | null = null;
+      try { msg = checkinMessage(job.data, parseISO(job.local_day)); } catch { failed++; continue; }
+      if (!msg) continue;
+      try {
+        await sendNotification(
+          { endpoint: job.endpoint, keys: { p256dh: job.p256dh, auth: job.auth } },
+          JSON.stringify({ ...msg, url: "/dashboard", tag: "checkin" }),
+          { TTL: 6 * 3600, urgency: "normal" },
+        );
+        checkins++;
+      } catch (e) {
+        const status = (e as { statusCode?: number }).statusCode;
+        if (status === 404 || status === 410) {
+          await db.rpc("drop_push_subscription", { p_token: token, p_endpoint: job.endpoint });
+          removed++;
+        } else failed++;
+      }
+    }
+  }
+  return NextResponse.json({ sent, checkins, removed, failed, checkinError: Boolean(cErr) });
 }

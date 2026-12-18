@@ -1,7 +1,7 @@
 /* My Expense Tracker service worker.
  * Caches only the static app shell (JS/CSS/icons) for fast loads and an offline page.
  * Financial data and auth requests are never cached. */
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC_CACHE = `static-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 
@@ -57,7 +57,7 @@ self.addEventListener("push", (event) => {
       body: data.body || "You have a payment due.",
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
-      tag: "due-alert",
+      tag: data.tag || "due-alert",
       renotify: true,
       data: { url: data.url || "/payoff" },
     }),

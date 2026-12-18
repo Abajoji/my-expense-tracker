@@ -17,26 +17,31 @@ export function SafeToSpendCard({ s, compact = false }: { s: SafeToSpend | null;
       </Card>
     );
   }
-  const over = s.left < 0;
+  const over = s.status === "over";
+  const until = s.basis === "payday" && s.nextPayday ? `until payday (${s.daysLeft} day${s.daysLeft === 1 ? "" : "s"})` : `for the next ${s.daysLeft} day${s.daysLeft === 1 ? "" : "s"}`;
   return (
     <Card className="p-5">
       <div className="flex items-center gap-2 text-sm font-semibold"><Wallet className="size-4 text-accent" /> Safe to spend today</div>
-      <div className={cx("mt-2 text-3xl font-semibold tracking-tight tabular", over ? "text-expense" : "text-income")}>{over ? money(0) : money(s.perDay)}</div>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
+        <span className={cx("text-4xl font-semibold tracking-tight tabular", over ? "text-expense" : s.status === "tight" ? "text-warn" : "text-income")}>{over ? money(0) : money(s.perDay)}</span>
+        <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-medium", over ? "bg-expense/15 text-expense" : s.status === "tight" ? "bg-warn/15 text-warn" : "bg-income/15 text-income")}>{over ? "Overspent" : s.status === "tight" ? "Tight" : "On track 🎉"}</span>
+      </div>
       <p className="mt-1 text-xs text-muted">
         {over
-          ? `You're ${money(-s.left)} past this month's plan. Try to spend only on essentials until payday.`
-          : `${money(s.left)} left for the next ${s.daysLeft} day${s.daysLeft === 1 ? "" : "s"}, after bills, EMIs and savings.`}
+          ? `Over by ${money(-s.left)}. To still save your ${money(s.savingsTarget)}, cut about ${money(s.cutPerDay)} a day ${until}.`
+          : `${money(s.left)} left ${until}, after bills, EMIs and savings.`}
       </p>
       {!compact && (
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-5">
-          <div><dt className="text-muted">Income{s.incomeIsEstimate ? " (usual)" : ""}</dt><dd className="tabular">{money(s.expectedIncome)}</dd></div>
-          <div><dt className="text-muted">Spent so far</dt><dd className="tabular">−{money(s.spentSoFar)}</dd></div>
-          <div><dt className="text-muted">Bills still due</dt><dd className="tabular">−{money(s.billsLeft)}</dd></div>
-          <div><dt className="text-muted">EMIs still due</dt><dd className="tabular">−{money(s.emisLeft)}</dd></div>
-          <div><dt className="text-muted">Savings set aside</dt><dd className="tabular">−{money(s.savingsTarget)}</dd></div>
+          <div><dt className="text-muted">{s.basis === "payday" ? "Pay this cycle" : "Income"}{s.incomeIsEstimate ? " (usual)" : ""}</dt><dd className="tabular">{money(s.expectedIncome)}</dd></div>
+          <div><dt className="text-muted">Spent so far</dt><dd className="tabular">{s.spentSoFar > 0 ? "−" : ""}{money(s.spentSoFar)}</dd></div>
+          <div><dt className="text-muted">Bills still due</dt><dd className="tabular">{s.billsLeft > 0 ? "−" : ""}{money(s.billsLeft)}</dd></div>
+          <div><dt className="text-muted">EMIs still due</dt><dd className="tabular">{s.emisLeft > 0 ? "−" : ""}{money(s.emisLeft)}</dd></div>
+          <div><dt className="text-muted">Savings set aside</dt><dd className="tabular">{s.savingsTarget > 0 ? "−" : ""}{money(s.savingsTarget)}</dd></div>
         </dl>
       )}
       {compact && <Link href="/plan" className="mt-2 inline-block text-xs text-accent">How is this worked out?</Link>}
+      {s.basis === "month" && !compact && <p className="mt-2 text-[11px] text-muted">Counted to the end of the month. Set your payday in Settings to count to payday instead.</p>}
     </Card>
   );
 }

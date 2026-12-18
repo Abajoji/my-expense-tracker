@@ -3,10 +3,10 @@
  * subscription finder, side income, a "grow my money" plan and prepay-vs-invest.
  * Investment returns are assumptions for illustration, never promises.
  */
-import { addDays, addMonths, differenceInCalendarDays, endOfMonth, format, parseISO, startOfMonth, subMonths } from "date-fns";
+import { addDays, addMonths, differenceInCalendarDays, endOfMonth, format, parseISO, startOfDay, startOfMonth, subDays, subMonths } from "date-fns";
 import type { Category, Debt, RecurringTransaction, Transaction } from "./types";
 import { cents } from "./format";
-import { nextDue } from "./due-dates";
+import { dueInMonth, nextDue } from "./due-dates";
 import { simulatePayoff } from "./payoff";
 import { iso } from "./periods";
 
@@ -27,42 +27,81 @@ export interface SafeToSpend {
   left: number;
   perDay: number;
   daysLeft: number;
+  /** "payday" when counted to the user's next payday, else to month end. */
+  basis: "payday" | "month";
+  nextPayday: string | null;
+  status: "over" | "tight" | "ok";
+  /** When over: how much less to spend per day until payday to still keep the savings share. */
+  cutPerDay: number;
 }
 
-function occurrencesLeft(r: RecurringTransaction, from: Date, to: Date) {
+function occurrencesLeft(r: Pick<RecurringTransaction, "next_due_date" | "frequency" | "end_date">, from: Date, to: Date) {
   let d = parseISO(r.next_due_date);
   let n = 0;
   const step = (x: Date) => r.frequency === "weekly" ? addDays(x, 7) : r.frequency === "biweekly" ? addDays(x, 14) : r.frequency === "quarterly" ? addMonths(x, 3) : r.frequency === "annually" ? addMonths(x, 12) : addMonths(x, 1);
-  if (d < from) { n++; d = step(d); } // overdue and not yet recorded: still to pay
+  if (d < startOfDay(from)) { n++; d = step(d); } // overdue and not yet recorded: still to pay
   for (let i = 0; i < 60 && d <= to; i++) {
-    if (d >= from && (!r.end_date || iso(d) <= r.end_date)) n++;
+    if (d >= startOfDay(from) && (!r.end_date || iso(d) <= r.end_date)) n++;
     d = step(d);
   }
   return n;
 }
 
-export function safeToSpend(
-  input: { transactions: Transaction[]; recurring: RecurringTransaction[]; debts: Debt[]; avgIncome: number | null; savingsPct: number },
-  today = new Date(),
-): SafeToSpend | null {
-  const from = iso(startOfMonth(today));
-  const to = iso(endOfMonth(today));
-  const month = input.transactions.filter((t) => t.transaction_date >= from && t.transaction_date <= to);
-  const incomeSoFar = sumBy(month, "income");
-  const avg = input.avgIncome ?? 0;
-  const expectedIncome = Math.max(incomeSoFar, avg);
+/** The pay cycle containing `today`: from the last payday up to the day before the next one. */
+export function payCycle(paydayDay: number, today: Date) {
+  const t = startOfDay(today);
+  let last = dueInMonth(paydayDay, t);
+  if (last > t) last = dueInMonth(paydayDay, subMonths(t, 1));
+  const next = dueInMonth(paydayDay, addMonths(last, 1));
+  return { start: last, next };
+}
+
+type SafeInput = {
+  transactions: Pick<Transaction, "type" | "amount" | "transaction_date">[];
+  recurring: Pick<RecurringTransaction, "is_active" | "type" | "amount" | "next_due_date" | "frequency" | "end_date">[];
+  debts: Debt[];
+  avgIncome: number | null;
+  savingsPct: number;
+  paydayDay?: number | null;
+  monthlyIncome?: number | null;
+};
+
+export function safeToSpend(input: SafeInput, today = new Date()): SafeToSpend | null {
+  const t = startOfDay(today);
+  const cycle = input.paydayDay ? payCycle(input.paydayDay, t) : null;
+  const start = cycle ? cycle.start : startOfMonth(t);
+  const end = cycle ? subDays(cycle.next, 1) : endOfMonth(t);
+  const from = iso(start);
+  const to = iso(end);
+  const inCycle = input.transactions.filter((x) => x.transaction_date >= from && x.transaction_date <= to);
+  const incomeSoFar = sumBy(inCycle as Transaction[], "income");
+  const usual = input.avgIncome && input.avgIncome > 0 ? input.avgIncome : input.monthlyIncome ?? 0;
+  const expectedIncome = Math.max(incomeSoFar, usual);
   if (expectedIncome <= 0) return null;
-  const spentSoFar = sumBy(month, "expense");
-  const end = endOfMonth(today);
-  const billsLeft = cents(input.recurring.filter((r) => r.is_active && r.type === "expense").reduce((s, r) => s + occurrencesLeft(r, today, end) * Number(r.amount), 0));
+  const spentSoFar = sumBy(inCycle as Transaction[], "expense");
+  const billsLeft = cents(input.recurring.filter((r) => r.is_active && r.type === "expense").reduce((s, r) => s + occurrencesLeft(r, t, end) * Number(r.amount), 0));
   const emisLeft = cents(input.debts.reduce((s, d) => {
-    const info = nextDue(d, today);
+    const info = nextDue(d, t);
     return info && info.due <= end ? s + Number(d.min_payment) : s;
   }, 0));
   const savingsTarget = cents((expectedIncome * input.savingsPct) / 100);
   const left = cents(expectedIncome - spentSoFar - billsLeft - emisLeft - savingsTarget);
-  const daysLeft = differenceInCalendarDays(end, today) + 1;
-  return { expectedIncome, incomeIsEstimate: incomeSoFar < avg, spentSoFar, billsLeft, emisLeft, savingsTarget, left, perDay: cents(Math.max(0, left) / daysLeft), daysLeft };
+  const daysLeft = differenceInCalendarDays(end, t) + 1;
+  const perDay = cents(Math.max(0, left) / daysLeft);
+  const status = left < 0 ? "over" : perDay < (expectedIncome / 30) * 0.1 ? "tight" : "ok";
+  return {
+    expectedIncome, incomeIsEstimate: incomeSoFar < usual, spentSoFar, billsLeft, emisLeft, savingsTarget, left, perDay, daysLeft,
+    basis: cycle ? "payday" : "month", nextPayday: cycle ? iso(cycle.next) : null, status, cutPerDay: left < 0 ? cents(-left / daysLeft) : 0,
+  };
+}
+
+/** The next bill or EMI to pay (recurring expenses and debts with a due day). */
+export function nextBill(recurring: Pick<RecurringTransaction, "is_active" | "type" | "amount" | "next_due_date" | "description">[], debts: Debt[], today = new Date()) {
+  const items = [
+    ...recurring.filter((r) => r.is_active && r.type === "expense").map((r) => ({ name: r.description, amount: Number(r.amount), date: r.next_due_date })),
+    ...debts.map((d) => ({ d, info: nextDue(d, today) })).filter((x) => x.info).map((x) => ({ name: x.d.name, amount: Number(x.d.min_payment), date: x.info!.dueISO })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  return items[0] ?? null;
 }
 
 /* ---------------- Payday split ---------------- */

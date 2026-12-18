@@ -82,6 +82,10 @@ export interface UserSettings {
   cash_savings?: number | string | null;
   risk_level?: "low" | "medium" | "high" | null;
   invest_years?: number | null;
+  payday_day?: number | null;
+  monthly_income?: number | string | null;
+  onboarded_at?: string | null;
+  morning_checkin?: boolean;
 }
 
 export type DebtKind = "credit_card" | "emi" | "loan" | "other";

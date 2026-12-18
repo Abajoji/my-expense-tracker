@@ -44,6 +44,9 @@ export default function Home() {
           ))}
         </div>
       </main>
+      <footer className="mx-auto max-w-5xl px-6 pb-8 text-center text-xs text-muted">
+        <Link href="/privacy" className="hover:text-text hover:underline">Privacy</Link>
+      </footer>
     </div>
   );
 }
