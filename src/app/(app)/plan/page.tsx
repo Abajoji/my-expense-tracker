@@ -11,7 +11,7 @@ import { useData } from "@/lib/use-data";
 import { createClient } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/data";
 import { savingsTrend } from "@/lib/forecast";
-import { findSubscriptions, paydaySplit, safeToSpend, sideIncome, type FoundSubscription } from "@/lib/money-plan";
+import { findSubscriptions, paydaySplit, safeToSpend, scheduleFromSettings, sideIncome, type FoundSubscription } from "@/lib/money-plan";
 import type { Frequency } from "@/lib/types";
 
 const FREQ: Record<FoundSubscription["every"], Frequency> = { week: "weekly", month: "monthly", quarter: "quarterly", year: "annually" };
@@ -30,7 +30,8 @@ export default function PlanPage() {
   const today = useMemo(() => new Date(), []);
   const trend = useMemo(() => savingsTrend(transactions, categories, today), [transactions, categories, today]);
   const savedPcts = { needs: settings.split_needs ?? 50, wants: settings.split_wants ?? 30, savings: settings.split_savings ?? 20 };
-  const safe = useMemo(() => safeToSpend({ transactions, recurring, debts, avgIncome: trend.current?.avgIncome ?? null, savingsPct: savedPcts.savings, paydayDay: settings.payday_day ?? null, monthlyIncome: settings.monthly_income != null ? Number(settings.monthly_income) : null }, today), [transactions, recurring, debts, trend, savedPcts.savings, settings.payday_day, settings.monthly_income, today]);
+  const pay = useMemo(() => scheduleFromSettings({ pay_frequency: settings.pay_frequency, payday_day: settings.payday_day, payday_day2: settings.payday_day2, pay_weekday: settings.pay_weekday, pay_anchor: settings.pay_anchor }), [settings.pay_frequency, settings.payday_day, settings.payday_day2, settings.pay_weekday, settings.pay_anchor]);
+  const safe = useMemo(() => safeToSpend({ transactions, recurring, debts, avgIncome: trend.current?.avgIncome ?? null, savingsPct: savedPcts.savings, pay, monthlyIncome: settings.monthly_income != null ? Number(settings.monthly_income) : null }, today), [transactions, recurring, debts, trend, savedPcts.savings, pay, settings.monthly_income, today]);
   const split = useMemo(() => paydaySplit(transactions, categories, which === "last" ? subMonths(today, 1) : today, savedPcts, which === "this" ? Math.max(safe?.expectedIncome ?? 0, 0) || null : null), [transactions, categories, which, today, savedPcts.needs, savedPcts.wants, savedPcts.savings, safe]); // eslint-disable-line react-hooks/exhaustive-deps
   const subs = useMemo(() => findSubscriptions(transactions, recurring, today).filter((s) => !hidden.includes(s.key)), [transactions, recurring, today, hidden]);
   const side = useMemo(() => sideIncome(transactions, categories, today), [transactions, categories, today]);

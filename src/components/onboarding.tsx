@@ -8,6 +8,7 @@ import { errorMessage } from "@/lib/data";
 import { useApp } from "./app-context";
 import { useToast } from "./toast";
 import { Button, Card, Input } from "./ui";
+import { EMPTY_PAY, PayScheduleFields, payFormToPatch, type PayForm } from "./pay-schedule";
 
 const money = (s: string) => (/^\d{1,12}(\.\d{1,2})?$/.test(s.replace(/,/g, "").trim()) ? Number(s.replace(/,/g, "")) : null);
 const day = (s: string) => (/^\d{1,2}$/.test(s.trim()) && Number(s) >= 1 && Number(s) <= 31 ? Number(s) : null);
@@ -16,23 +17,24 @@ const day = (s: string) => (/^\d{1,2}$/.test(s.trim()) && Number(s) >= 1 && Numb
 export function Onboarding() {
   const { userId, settings, setSettings, notifyChange, categories } = useApp();
   const toast = useToast();
-  const [f, setF] = useState({ payday: "", pay: "", bill: "Rent", billAmount: "", billDay: "", goal: "", goalAmount: "", goalDate: "" });
+  const [f, setF] = useState({ bill: "Rent", billAmount: "", billDay: "", goal: "", goalAmount: "", goalDate: "" });
+  const [payForm, setPayForm] = useState<PayForm>(EMPTY_PAY);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
   async function finish(skip = false) {
     setErr("");
-    const payday = day(f.payday), pay = money(f.pay), billAmount = money(f.billAmount), billDay = day(f.billDay), goalAmount = money(f.goalAmount);
+    const pay = payFormToPatch(payForm);
+    const billAmount = money(f.billAmount), billDay = day(f.billDay), goalAmount = money(f.goalAmount);
     if (!skip) {
-      if (f.payday && !payday) return setErr("Payday must be a day of the month, 1 to 31.");
-      if (f.pay && pay === null) return setErr("Monthly pay must be a number.");
+      if ("error" in pay) return setErr(pay.error);
       if (f.billAmount && (billAmount === null || !billDay)) return setErr("For the bill, enter the amount and the day it's due (1 to 31).");
       if (f.goalAmount && (goalAmount === null || !f.goal.trim())) return setErr("For the goal, enter a name and an amount.");
     }
     setBusy(true);
     const supabase = createClient();
     try {
-      const patch = { onboarded_at: new Date().toISOString(), ...(skip ? {} : { payday_day: payday, monthly_income: pay }) };
+      const patch = { onboarded_at: new Date().toISOString(), ...(skip || "error" in pay ? {} : pay.patch) };
       const { error } = await supabase.from("user_settings").update(patch).eq("user_id", userId);
       if (error) throw error;
       if (!skip && billAmount && billDay) {
@@ -67,10 +69,7 @@ export function Onboarding() {
       <div className="mt-5 space-y-5">
         <section>
           <p className="flex items-center gap-2 text-sm font-medium"><CalendarDays className="size-4 text-accent" /> 1. When do you get paid?</p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <label className="text-xs text-muted">Day of the month<Input inputMode="numeric" value={f.payday} onChange={set("payday")} placeholder="e.g. 1" /></label>
-            <label className="text-xs text-muted">Usual monthly pay<Input inputMode="decimal" value={f.pay} onChange={set("pay")} placeholder="e.g. 50000" /></label>
-          </div>
+          <div className="mt-2"><PayScheduleFields value={payForm} onChange={setPayForm} /></div>
         </section>
         <section>
           <p className="flex items-center gap-2 text-sm font-medium"><HomeIcon className="size-4 text-accent" /> 2. Your biggest monthly bill</p>

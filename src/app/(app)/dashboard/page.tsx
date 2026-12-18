@@ -18,7 +18,7 @@ import { byCategory, byDay, byMonth, totals } from "@/lib/calc";
 import { iso, rangeFor, todayISO, type DateRange, type PeriodKey } from "@/lib/periods";
 import { budgetStatuses } from "@/lib/budget";
 import { pct } from "@/lib/format";
-import { nextBill, safeToSpend } from "@/lib/money-plan";
+import { nextBill, safeToSpend, scheduleFromSettings } from "@/lib/money-plan";
 import { QuickAddBox } from "@/components/quick-add";
 import { Onboarding } from "@/components/onboarding";
 import { SafeToSpendCard } from "@/components/safe-to-spend";
@@ -62,12 +62,12 @@ export default function DashboardPage() {
     const unusual = unusualSpending({ transactions, categories }, now);
     const bills = upcomingBills(recurring, now, 14).filter((r) => r.type === "expense");
     const trend = savingsTrend(transactions, categories, now);
-    const safe = safeToSpend({ transactions, recurring, debts, avgIncome: trend.current?.avgIncome ?? null, savingsPct: settings.split_savings ?? 20, paydayDay: settings.payday_day ?? null, monthlyIncome: settings.monthly_income != null ? Number(settings.monthly_income) : null }, now);
+    const safe = safeToSpend({ transactions, recurring, debts, avgIncome: trend.current?.avgIncome ?? null, savingsPct: settings.split_savings ?? 20, pay: scheduleFromSettings(settings), monthlyIncome: settings.monthly_income != null ? Number(settings.monthly_income) : null }, now);
     const todayTx = transactions.filter((x) => x.transaction_date === today);
     const todaySpent = todayTx.filter((x) => x.type === "expense").reduce((sum, x) => sum + Number(x.amount), 0);
     const next = nextBill(recurring, debts, now);
     return { inRange, t, all, statuses, overall, exceeded, ieData, goalTarget, goalSaved, due, unusual, bills, trend, safe, todayTx, todaySpent, next, cats: byCategory(inRange, categories) };
-  }, [transactions, budgets, goals, recurring, debts, categories, settings.split_savings, settings.payday_day, settings.monthly_income, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [transactions, budgets, goals, recurring, debts, categories, settings.split_savings, settings.payday_day, settings.payday_day2, settings.pay_frequency, settings.pay_weekday, settings.pay_anchor, settings.monthly_income, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <div className="flex justify-center py-24"><Spinner /></div>;
 

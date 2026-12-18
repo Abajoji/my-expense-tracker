@@ -47,13 +47,42 @@ function occurrencesLeft(r: Pick<RecurringTransaction, "next_due_date" | "freque
   return n;
 }
 
-/** The pay cycle containing `today`: from the last payday up to the day before the next one. */
-export function payCycle(paydayDay: number, today: Date) {
+export type PayFrequency = "monthly" | "twice_monthly" | "biweekly" | "weekly";
+export const PAY_FREQUENCY_LABELS: Record<PayFrequency, string> = { monthly: "Once a month", twice_monthly: "Twice a month", biweekly: "Every 2 weeks", weekly: "Every week" };
+/** Paydays per month on average, to turn "pay each payday" into a monthly figure and back. */
+export const PAYS_PER_MONTH: Record<PayFrequency, number> = { monthly: 1, twice_monthly: 2, biweekly: 26 / 12, weekly: 52 / 12 };
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** monthly: `day`; twice_monthly: `day` and `day2` (31 = last day); weekly: `weekday` (0 = Sunday); biweekly: `anchor`, any past payday. */
+export interface PaySchedule { frequency: PayFrequency; day?: number | null; day2?: number | null; weekday?: number | null; anchor?: string | null }
+
+/** The schedule saved in settings, or null if it isn't complete enough to use. */
+export function scheduleFromSettings(s: { pay_frequency?: string | null; payday_day?: number | null; payday_day2?: number | null; pay_weekday?: number | null; pay_anchor?: string | null }): PaySchedule | null {
+  const f = (s.pay_frequency || "monthly") as PayFrequency;
+  if (f === "weekly") return s.pay_weekday != null ? { frequency: f, weekday: s.pay_weekday } : null;
+  if (f === "biweekly") return s.pay_anchor ? { frequency: f, anchor: s.pay_anchor } : null;
+  if (f === "twice_monthly") return s.payday_day && s.payday_day2 ? { frequency: f, day: s.payday_day, day2: s.payday_day2 } : null;
+  return s.payday_day ? { frequency: "monthly", day: s.payday_day } : null;
+}
+
+/** The pay cycle containing `today`: from the last payday (today counts) up to the day before the next one. */
+export function payCycle(schedule: PaySchedule | number, today: Date) {
+  const sc: PaySchedule = typeof schedule === "number" ? { frequency: "monthly", day: schedule } : schedule;
   const t = startOfDay(today);
-  let last = dueInMonth(paydayDay, t);
-  if (last > t) last = dueInMonth(paydayDay, subMonths(t, 1));
-  const next = dueInMonth(paydayDay, addMonths(last, 1));
-  return { start: last, next };
+  if (sc.frequency === "weekly") {
+    const start = subDays(t, (t.getDay() - (sc.weekday ?? 0) + 7) % 7);
+    return { start, next: addDays(start, 7) };
+  }
+  if (sc.frequency === "biweekly") {
+    const a = startOfDay(parseISO(sc.anchor!));
+    const start = addDays(a, Math.floor(differenceInCalendarDays(t, a) / 14) * 14);
+    return { start, next: addDays(start, 14) };
+  }
+  const days = sc.frequency === "twice_monthly" ? [sc.day!, sc.day2!] : [sc.day!];
+  const dates = [-1, 0, 1].flatMap((m) => days.map((d) => dueInMonth(d, addMonths(t, m)))).sort((x, y) => x.getTime() - y.getTime());
+  const start = [...dates].reverse().find((x) => x <= t)!;
+  const next = dates.find((x) => x > start)!;
+  return { start, next };
 }
 
 type SafeInput = {
@@ -62,20 +91,25 @@ type SafeInput = {
   debts: Debt[];
   avgIncome: number | null;
   savingsPct: number;
+  /** A full pay schedule, or just a monthly payday (day of month). */
+  pay?: PaySchedule | null;
   paydayDay?: number | null;
+  /** Usual pay per month; split per payday for other schedules. */
   monthlyIncome?: number | null;
 };
 
 export function safeToSpend(input: SafeInput, today = new Date()): SafeToSpend | null {
   const t = startOfDay(today);
-  const cycle = input.paydayDay ? payCycle(input.paydayDay, t) : null;
+  const sched: PaySchedule | null = input.pay ?? (input.paydayDay ? { frequency: "monthly", day: input.paydayDay } : null);
+  const cycle = sched ? payCycle(sched, t) : null;
+  const perPay = sched ? PAYS_PER_MONTH[sched.frequency] : 1;
   const start = cycle ? cycle.start : startOfMonth(t);
   const end = cycle ? subDays(cycle.next, 1) : endOfMonth(t);
   const from = iso(start);
   const to = iso(end);
   const inCycle = input.transactions.filter((x) => x.transaction_date >= from && x.transaction_date <= to);
   const incomeSoFar = sumBy(inCycle as Transaction[], "income");
-  const usual = input.avgIncome && input.avgIncome > 0 ? input.avgIncome : input.monthlyIncome ?? 0;
+  const usual = cents((input.avgIncome && input.avgIncome > 0 ? input.avgIncome : input.monthlyIncome ?? 0) / perPay);
   const expectedIncome = Math.max(incomeSoFar, usual);
   if (expectedIncome <= 0) return null;
   const spentSoFar = sumBy(inCycle as Transaction[], "expense");
@@ -88,7 +122,8 @@ export function safeToSpend(input: SafeInput, today = new Date()): SafeToSpend |
   const left = cents(expectedIncome - spentSoFar - billsLeft - emisLeft - savingsTarget);
   const daysLeft = differenceInCalendarDays(end, t) + 1;
   const perDay = cents(Math.max(0, left) / daysLeft);
-  const status = left < 0 ? "over" : perDay < (expectedIncome / 30) * 0.1 ? "tight" : "ok";
+  const cycleDays = differenceInCalendarDays(end, start) + 1;
+  const status = left < 0 ? "over" : perDay < (expectedIncome / cycleDays) * 0.1 ? "tight" : "ok";
   return {
     expectedIncome, incomeIsEstimate: incomeSoFar < usual, spentSoFar, billsLeft, emisLeft, savingsTarget, left, perDay, daysLeft,
     basis: cycle ? "payday" : "month", nextPayday: cycle ? iso(cycle.next) : null, status, cutPerDay: left < 0 ? cents(-left / daysLeft) : 0,

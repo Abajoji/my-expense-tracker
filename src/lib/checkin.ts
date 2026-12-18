@@ -2,11 +2,15 @@ import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import type { Debt, RecurringTransaction, Transaction } from "@/lib/types";
 import { savingsTrend } from "@/lib/forecast";
 import { formatMoney } from "@/lib/format";
-import { nextBill, safeToSpend } from "@/lib/money-plan";
+import { nextBill, safeToSpend, scheduleFromSettings } from "@/lib/money-plan";
 
 export interface CheckinData {
   currency: string | null;
   payday_day: number | null;
+  pay_frequency?: string | null;
+  payday_day2?: number | null;
+  pay_weekday?: number | null;
+  pay_anchor?: string | null;
   monthly_income: number | string | null;
   split_savings: number | null;
   transactions: Pick<Transaction, "type" | "amount" | "transaction_date">[];
@@ -34,7 +38,7 @@ export function checkinMessage(data: CheckinData, today: Date): { title: string;
     debts: data.debts,
     avgIncome: trend.current?.avgIncome ?? null,
     savingsPct: data.split_savings ?? 20,
-    paydayDay: data.payday_day,
+    pay: scheduleFromSettings(data),
     monthlyIncome: data.monthly_income != null ? Number(data.monthly_income) : null,
   }, today);
   const bill = nextBill(data.recurring, data.debts, today);

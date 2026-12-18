@@ -83,6 +83,10 @@ export interface UserSettings {
   risk_level?: "low" | "medium" | "high" | null;
   invest_years?: number | null;
   payday_day?: number | null;
+  pay_frequency?: "monthly" | "twice_monthly" | "biweekly" | "weekly" | null;
+  payday_day2?: number | null;
+  pay_weekday?: number | null;
+  pay_anchor?: string | null;
   monthly_income?: number | string | null;
   onboarded_at?: string | null;
   morning_checkin?: boolean;

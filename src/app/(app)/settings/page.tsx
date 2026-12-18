@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { EMPTY_PAY, PayScheduleFields, payFormFromSettings, payFormToPatch, samePatch, type PayForm } from "@/components/pay-schedule";
 import { enablePush, pushState, type PushState } from "@/lib/push-client";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -38,18 +39,15 @@ export default function SettingsPage() {
   const [wipeText, setWipeText] = useState("");
   const [wipeError, setWipeError] = useState("");
   const [wiping, setWiping] = useState(false);
-  const [payday, setPayday] = useState(settings.payday_day ? String(settings.payday_day) : "");
-  const [usualPay, setUsualPay] = useState(settings.monthly_income != null ? String(Number(settings.monthly_income)) : "");
+  const [payForm, setPayForm] = useState<PayForm>(() => payFormFromSettings(settings));
   const [push, setPush] = useState<PushState>("unsupported");
   useEffect(() => { pushState().then(setPush).catch(() => {}); }, []);
 
-  async function savePayday() {
-    const d = payday.trim() === "" ? null : /^\d{1,2}$/.test(payday.trim()) && Number(payday) >= 1 && Number(payday) <= 31 ? Number(payday) : undefined;
-    const m = usualPay.trim() === "" ? null : /^\d{1,12}(\.\d{1,2})?$/.test(usualPay.replace(/,/g, "").trim()) ? Number(usualPay.replace(/,/g, "")) : undefined;
-    if (d === undefined) return toast("Payday must be a day of the month, 1 to 31", "error");
-    if (m === undefined) return toast("Monthly pay must be a number", "error");
-    if (d === (settings.payday_day ?? null) && m === (settings.monthly_income != null ? Number(settings.monthly_income) : null)) return;
-    await updateSetting({ payday_day: d, monthly_income: m });
+  async function savePay(f: PayForm) {
+    const r = payFormToPatch(f);
+    if ("error" in r) return toast(r.error, "error");
+    if (samePatch(r.patch, settings)) return;
+    await updateSetting(r.patch);
   }
 
   async function toggleCheckin(on: boolean) {
@@ -76,6 +74,7 @@ export default function SettingsPage() {
     if (error) return setWipeError(errorMessage(error));
     setWipeOpen(false);
     setSettings({ ...settings, onboarded_at: null, cash_savings: null, monthly_income: null, payday_day: null });
+    setPayForm(EMPTY_PAY);
     toast("All your data was deleted. Your account is still here.");
     notifyChange();
     router.push("/dashboard");
@@ -229,10 +228,8 @@ export default function SettingsPage() {
         <Card>
           <CardHeader title="Payday & daily check-in" subtitle="Safe to spend is counted to your next payday." />
           <div className="space-y-4 p-5">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Payday (day of month)"><Input inputMode="numeric" value={payday} onChange={(e) => setPayday(e.target.value)} onBlur={savePayday} placeholder="e.g. 1" /></Field>
-              <Field label="Usual monthly pay" hint="Used until you've added a month of income."><Input inputMode="decimal" value={usualPay} onChange={(e) => setUsualPay(e.target.value)} onBlur={savePayday} placeholder="optional" /></Field>
-            </div>
+            <PayScheduleFields value={payForm} onChange={setPayForm} onCommit={savePay} />
+            <p className="text-xs text-muted">Usual pay is used until you&apos;ve added a month of income.</p>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={!!settings.morning_checkin} disabled={push === "unsupported" || push === "denied" || push === "needs-install"} onChange={(e) => toggleCheckin(e.target.checked)} />
               <span>Morning check-in around 8 AM: &quot;{settings.currency === "INR" ? "₹420" : "$42"} safe to spend today. Rent due Friday.&quot;
