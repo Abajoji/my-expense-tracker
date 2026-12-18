@@ -41,9 +41,10 @@ const problems = [];
       await check('add modal filled');
       await esc();
       await tryClick('button[aria-label="Ask the assistant"]', 'assistant open');
-      for (const q of ['Where did I spend the most last month?', 'Any unusual spending?', 'When will I reach my savings goal?', 'xyz nonsense ???', 'my friend wants to build 100k usd', 'I want to save 5 lakh in 2 years']) {
+      for (const q of ['Where did I spend the most last month?', 'Any unusual spending?', 'When will I reach my savings goal?', 'xyz nonsense ???', 'my friend wants to build 100k usd', 'I want to save 5 lakh in 2 years', 'spent 450 on Swiggy and 200 petrol', 'chai 20 aur auto 80 yesterday by upi']) {
         await p.getByLabel('Ask a question').fill(q); await p.keyboard.press('Enter'); await p.waitForTimeout(1200); await check('assistant: ' + q);
       }
+      await tryClick('button:has-text("Save all 2")', 'assistant save drafts'); await p.waitForTimeout(800); await check('assistant drafts saved');
       await tryClick('button:has-text("Create goal")', 'assistant create goal'); await p.waitForTimeout(800); await check('assistant goal confirmed');
       await tryClick('button[aria-label="Close assistant"]', 'assistant close');
       await go('/transactions');

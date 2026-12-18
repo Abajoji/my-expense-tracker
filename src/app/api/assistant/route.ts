@@ -42,7 +42,9 @@ export async function POST(request: NextRequest) {
   // With an AI key, the AI agent answers (it can call calculation tools over this user's records);
   // without one, or if it fails or hits the free-tier limit, the built-in rule-based answer is used.
   let result: AssistantAnswer | null = null;
-  if (aiConfigured()) result = await askAI(parsed.data.question, parsed.data.history ?? [], buildFinanceContext(data, today), data, today);
+  // Clear spend/income logs are parsed instantly without AI; messy ones go to the AI below.
+  if (rules.action?.type === "add_transactions") result = { ...rules, source: "rules" };
+  if (!result && aiConfigured()) result = await askAI(parsed.data.question, parsed.data.history ?? [], buildFinanceContext(data, today), data, today);
   if (!result) result = { ...rules, source: "rules" };
   return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
 }

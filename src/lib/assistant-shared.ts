@@ -1,3 +1,5 @@
+import type { DraftTx } from "./quick-add";
+
 export interface GoalAction {
   type: "create_goal";
   name: string;
@@ -12,7 +14,12 @@ export interface BudgetAction {
   amount: number;
 }
 
-export type AssistantAction = GoalAction | BudgetAction;
+export interface AddTransactionsAction {
+  type: "add_transactions";
+  items: DraftTx[];
+}
+
+export type AssistantAction = GoalAction | BudgetAction | AddTransactionsAction;
 
 export interface AssistantAnswer {
   text: string;
@@ -23,6 +30,7 @@ export interface AssistantAnswer {
 }
 
 export const SUGGESTED_QUESTIONS = [
+  "Spent 450 on Swiggy and 200 petrol",
   "Where did I spend the most last month?",
   "How much did I spend this month?",
   "Compare this month with last month",

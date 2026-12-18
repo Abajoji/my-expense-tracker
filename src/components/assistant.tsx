@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, Send, Sparkles, X } from "lucide-react";
+import { Check, Mic, MicOff, Send, Sparkles, X } from "lucide-react";
+import { DraftsCard } from "./assistant-drafts";
 import { SUGGESTED_QUESTIONS, type AssistantAction, type AssistantAnswer } from "@/lib/assistant-shared";
 import { todayISO } from "@/lib/periods";
 import { createClient } from "@/lib/supabase/client";
@@ -26,11 +27,42 @@ export function AssistantButton() {
   const { userId, settings, notifyChange } = useApp();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([
-    { role: "bot", history: false, text: "Hi, I'm your finance assistant. Ask me about spending, budgets, goals, debts or any money target (like \"I want to build 100k\"). I only use the data you've entered.", suggestions: SUGGESTED_QUESTIONS.slice(0, 4) },
+    { role: "bot", history: false, text: "Hi, I'm your finance assistant. Tell me what you spent (\"spent 450 on Swiggy and 200 petrol\") and I'll fill it in for you to check and save. Or ask about spending, budgets, goals, debts or any money target. I only use the data you've entered.", suggestions: SUGGESTED_QUESTIONS.slice(0, 4) },
   ]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<{ stop: () => void } | null>(null);
+  const [micOk, setMicOk] = useState(false);
+  useEffect(() => {
+    const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+    const ok = Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
+    if (ok) queueMicrotask(() => setMicOk(true));
+  }, []);
+
+  /** Speech to text in the browser (no server, no key). Stops on its own after a pause. */
+  function toggleMic() {
+    if (listening) { recRef.current?.stop(); return; }
+    type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void };
+    const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) return;
+    try {
+      const rec = new Ctor();
+      rec.lang = navigator.language?.startsWith("en") ? "en-IN" : navigator.language || "en-IN";
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      rec.onresult = (e) => setInput(Array.from(e.results).map((r) => r[0]?.transcript ?? "").join(" ").slice(0, 500));
+      rec.onend = () => { setListening(false); recRef.current = null; };
+      rec.onerror = () => { setListening(false); recRef.current = null; };
+      recRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  }
 
   useEffect(() => {
     // Braces matter: newer browsers return a Promise from scrollIntoView, which React would treat as a cleanup function.
@@ -60,7 +92,7 @@ export function AssistantButton() {
   const setState = (i: number, actionState: ActionState) => setMsgs((m) => m.map((x, j) => (j === i ? { ...x, actionState } : x)));
 
   /** Runs only when the user taps the button. Writes with the user's own session, so RLS applies. */
-  async function confirm(i: number, a: AssistantAction) {
+  async function confirm(i: number, a: Exclude<AssistantAction, { type: "add_transactions" }>) {
     if (!userId) return;
     setState(i, "saving");
     const supabase = createClient();
@@ -130,7 +162,10 @@ export function AssistantButton() {
                       ))}
                     </ul>
                   )}
-                  {m.action && m.actionState && (
+                  {m.action?.type === "add_transactions" && (
+                    <DraftsCard items={m.action.items} onDone={(_, summary) => setMsgs((ms) => [...ms, { role: "bot", text: summary, history: false }])} />
+                  )}
+                  {m.action && m.action.type !== "add_transactions" && m.actionState && (
                     <div className="mt-2 rounded-xl border border-accent/40 bg-accent/5 p-2.5 text-xs">
                       <p className="font-medium text-accent">{m.action.type === "create_goal" ? "New savings goal" : "Monthly budget"}</p>
                       <p className="mt-0.5">
@@ -144,7 +179,7 @@ export function AssistantButton() {
                         <p className="mt-2 text-muted">Not saved</p>
                       ) : (
                         <div className="mt-2 flex gap-2">
-                          <button disabled={m.actionState === "saving"} onClick={() => confirm(i, m.action!)} className="rounded-lg bg-accent px-3 py-1.5 font-medium text-accent-fg disabled:opacity-50">
+                          <button disabled={m.actionState === "saving"} onClick={() => m.action && m.action.type !== "add_transactions" && confirm(i, m.action)} className="rounded-lg bg-accent px-3 py-1.5 font-medium text-accent-fg disabled:opacity-50">
                             {m.actionState === "saving" ? "Saving…" : m.action.type === "create_goal" ? "Create goal" : "Set budget"}
                           </button>
                           <button disabled={m.actionState === "saving"} onClick={() => setState(i, "dismissed")} className="rounded-lg border border-border px-3 py-1.5 text-muted">No thanks</button>
@@ -171,10 +206,15 @@ export function AssistantButton() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               maxLength={500}
-              placeholder="e.g. I want to build 100k in 3 years"
+              placeholder={listening ? "Listening… say e.g. spent 450 on Swiggy" : "Ask, or log: spent 450 on Swiggy and 200 petrol"}
               className="h-10 flex-1 rounded-xl border border-border bg-transparent px-3 text-sm outline-none focus:border-accent"
               aria-label="Ask a question"
             />
+            {micOk && (
+              <button type="button" onClick={toggleMic} className={cx("grid size-10 place-items-center rounded-xl border", listening ? "border-expense text-expense hud-pulse" : "border-border text-muted hover:text-text")} aria-label={listening ? "Stop listening" : "Speak"}>
+                {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+              </button>
+            )}
             <button type="submit" disabled={busy || !input.trim()} className="grid size-10 place-items-center rounded-xl bg-accent text-accent-fg disabled:opacity-40" aria-label="Send">
               <Send className="size-4" />
             </button>

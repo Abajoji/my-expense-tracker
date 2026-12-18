@@ -10,6 +10,7 @@ import { savingsTrend, goalForecast, durationLabel } from "./forecast";
 import { cents, formatMoney } from "./format";
 import { FREQUENCY_LABELS } from "./types";
 import { isGoalPlanQuestion, parseAmount, parseDeadline, planGoal, prettyDate } from "./goal-plan";
+import { isSpendLog, parseSpends } from "./quick-add";
 
 /** Currency the user named in the question, if any. */
 function currencyIn(q: string): string | null {
@@ -157,6 +158,20 @@ export function answer(question: string, data: AssistantData, today = new Date()
       action: { type: "create_goal", name: `Save ${money(target)}`, target_amount: target, target_date: plan.deadline ?? plan.options[1].date },
       suggestions: [...dateQ, "How can I cut my spending?", "Where did I spend the most last month?"].slice(0, 3),
     };
+  }
+
+  if (isSpendLog(q)) {
+    const items = parseSpends(question, data.categories, tx, today);
+    if (items.length) {
+      const total = items.reduce((s, i) => s + (i.type === "expense" ? i.amount : 0), 0);
+      return {
+        text: items.length === 1
+          ? `Got it. Check the details below and tap Save. You can change the category or date first.`
+          : `Got it: ${items.length} entries${total > 0 ? `, ${money(total)} spent` : ""}. Check the details below and tap Save. You can change any category or date first.`,
+        action: { type: "add_transactions", items },
+        suggestions: [],
+      };
+    }
   }
 
   if (!tx.length && !data.goals.length && !data.recurring.length) {

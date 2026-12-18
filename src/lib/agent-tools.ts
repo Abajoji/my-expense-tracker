@@ -11,6 +11,7 @@ import { cents } from "./format";
 import { savingsTrend } from "./forecast";
 import { simulatePayoff, type Strategy } from "./payoff";
 import { iso } from "./periods";
+import { guessCategory, merchantMemory, type DraftTx } from "./quick-add";
 
 export interface ToolData {
   transactions: Transaction[];
@@ -161,6 +162,31 @@ export const TOOL_DECLARATIONS = [
       type: "OBJECT",
       properties: { category: { type: "STRING", description: "Existing category name, or empty for overall" }, amount: { type: "NUMBER" } },
       required: ["amount"],
+    },
+  },
+  {
+    name: "propose_transactions",
+    description: "When the user tells you about money they spent or received (any language or Hinglish, e.g. 'chai 20 aur auto 80', 'got salary 50k'), call this once with one item per purchase. The app shows editable cards and saves nothing until the user taps Save.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        items: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              type: { type: "STRING", enum: ["expense", "income"] },
+              amount: { type: "NUMBER" },
+              description: { type: "STRING", description: "Short merchant or item, e.g. Swiggy, Petrol, Salary" },
+              category: { type: "STRING", description: "Best existing category name of the user, or a short new one like Food, Transportation" },
+              date: { type: "STRING", description: "yyyy-MM-dd; today unless the user said otherwise" },
+              payment_method: { type: "STRING", description: "UPI, Cash, Credit card, Debit card, Bank transfer, or empty" },
+            },
+            required: ["type", "amount", "description"],
+          },
+        },
+      },
+      required: ["items"],
     },
   },
   {
@@ -319,6 +345,28 @@ export function runTool(name: string, args: Args, d: ToolData, today: Date, stat
       if (name && !cat) return { error: `No category called "${name}". Categories: ${d.categories.map((c) => c.name).join(", ")}` };
       state.action = { type: "set_budget", category_id: cat?.id ?? null, category_name: cat?.name ?? "Overall monthly budget", amount: cents(amount) };
       return { ok: true, note: "A Set budget button is shown. It is NOT saved until the user taps it." };
+    }
+
+    case "propose_transactions": {
+      const raw = Array.isArray(args.items) ? (args.items as Args[]).slice(0, 20) : [];
+      const memory = merchantMemory(d.transactions);
+      const todayIso = iso(today);
+      const items: DraftTx[] = [];
+      for (const it of raw) {
+        const amount = numArg(it.amount);
+        const description = str(it.description, 200);
+        if (!amount || amount <= 0 || amount >= 1e10 || !description) continue;
+        const type = it.type === "income" ? "income" : "expense";
+        const date = isoArg(it.date);
+        const named = str(it.category, 50);
+        const existing = named ? d.categories.find((c) => c.name.toLowerCase() === named.toLowerCase() && (c.kind === "both" || c.kind === type)) : null;
+        const guess = guessCategory(description, type, d.categories, memory);
+        const cat = guess.category_id ? guess : existing ? { category_id: existing.id, new_category: null } : named ? { category_id: null, new_category: { name: named, kind: type, color: "#78716c" } as DraftTx["new_category"] } : guess;
+        items.push({ type, amount: cents(amount), description, ...cat, transaction_date: date && date <= todayIso ? date : todayIso, payment_method: str(it.payment_method, 50) || null });
+      }
+      if (!items.length) return { error: "No valid items (each needs an amount and a description)" };
+      state.action = { type: "add_transactions", items };
+      return { ok: true, note: "Editable cards are shown. NOTHING is saved until the user taps Save. Briefly list what you understood." };
     }
 
     case "suggest_followups": {
