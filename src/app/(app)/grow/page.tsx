@@ -161,6 +161,14 @@ export default function GrowPage() {
           </Card>
         )}
 
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div className="text-sm">
+            <p className="font-medium">Want to try it without risking anything?</p>
+            <p className="mt-1 text-muted">Put pretend money into real funds and watch what happens.</p>
+          </div>
+          <Link href="/invest" className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-fg">Practice investing</Link>
+        </Card>
+
         <Card className="p-5">
           <div className="flex items-start gap-3">
             <TrendingUp className="mt-0.5 size-5 shrink-0 text-warn" />

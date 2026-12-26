@@ -138,11 +138,12 @@ export default function SettingsPage() {
   async function exportAll(fmt: "xlsx" | "csv") {
     setExporting(true);
     try {
-      const [tx, budgets, goals, recurring] = await Promise.all([
+      const [tx, budgets, goals, recurring, practice] = await Promise.all([
         fetchTransactions(supabase),
         supabase.from("budgets").select("*").then((r) => r.data ?? []),
         supabase.from("savings_goals").select("*").then((r) => r.data ?? []),
         supabase.from("recurring_transactions").select("*").then((r) => r.data ?? []),
+        supabase.from("practice_trades").select("*").order("created_at").then((r) => r.data ?? []),
       ]);
       const stamp = new Date().toISOString().slice(0, 10);
       const txRows = transactionRows(tx, categories, settings.currency);
@@ -156,6 +157,7 @@ export default function SettingsPage() {
           { name: "Budgets", rows: budgets.map((b) => ({ "Budget for": b.category_id ? cat.get(b.category_id) ?? "" : "Overall", "Monthly amount": Number(b.amount) })), moneyColumns: ["Monthly amount"] },
           { name: "Savings goals", rows: goals.map((g) => ({ Name: g.name, Target: Number(g.target_amount), Saved: Number(g.current_amount), "Target date": g.target_date, Description: g.description })), moneyColumns: ["Target", "Saved"] },
           { name: "Recurring", rows: recurring.map((r) => ({ Description: r.description, Type: r.type, Amount: Number(r.amount), Frequency: FREQUENCY_LABELS[r.frequency as keyof typeof FREQUENCY_LABELS], Category: r.category_id ? cat.get(r.category_id) ?? "" : "", "Next due": r.next_due_date, "End date": r.end_date, Active: r.is_active ? "Yes" : "No" })), moneyColumns: ["Amount"] },
+          { name: "Practice investing", rows: practice.map((t) => ({ Date: String(t.created_at).slice(0, 10), Action: t.kind === "invest" ? "Put in" : "Took out", Fund: t.scheme_name, "Practice amount (INR)": Number(t.amount), Units: Number(t.units), "Price (INR)": Number(t.nav), "Price date": t.nav_date })), moneyColumns: ["Practice amount (INR)"] },
         ]);
       }
       toast("Export downloaded");
@@ -293,7 +295,7 @@ export default function SettingsPage() {
         footer={<><Button variant="secondary" onClick={() => setWipeOpen(false)}>Cancel</Button><Button variant="danger" onClick={wipeData} loading={wiping} disabled={wipeText !== "DELETE"}>Delete my data</Button></>}
       >
         <div className="space-y-4 text-sm">
-          <p className="text-muted">This permanently deletes every transaction, receipt photo, category, budget, goal, bill and debt. Your login and settings stay. It cannot be undone, so export first if you might want it.</p>
+          <p className="text-muted">This permanently deletes every transaction, receipt photo, category, budget, goal, bill, debt and practice investment. Your login and settings stay. It cannot be undone, so export first if you might want it.</p>
           <p className="text-muted">Type <b className="text-text">DELETE</b> to confirm.</p>
           <Input value={wipeText} onChange={(e) => setWipeText(e.target.value)} placeholder="DELETE" autoComplete="off" />
           {wipeError && <Alert>{wipeError}</Alert>}

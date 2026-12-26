@@ -44,4 +44,5 @@ export const SUGGESTED_QUESTIONS = [
   "What if I cut eating out by 30%?",
   "Suggest budgets for me",
   "How fast can I clear my debts?",
+  "What should I invest in?",
 ];

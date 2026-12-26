@@ -1,5 +1,6 @@
 "use client";
 import { X, Loader2 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -170,7 +171,8 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
     };
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Rendered on <body>: the page wrapper is animated, which would otherwise position the dialog against the whole page instead of the screen.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby={id}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <div ref={ref} className="relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-border bg-surface shadow-2xl pb-safe">
@@ -183,7 +185,8 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
         <div className="px-5 py-4">{children}</div>
         {footer && <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-surface dark:bg-[#06121a] px-5 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

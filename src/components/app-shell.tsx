@@ -4,7 +4,7 @@ import { Logo } from "@/components/logo";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Home, ArrowLeftRight, Tags, PiggyBank, Target, Repeat, BarChart3, Settings, CreditCard, Lightbulb, Plus, LogOut, MoreHorizontal, Wallet, Sprout,
+  Home, ArrowLeftRight, Tags, PiggyBank, Target, Repeat, BarChart3, Settings, CreditCard, Lightbulb, Plus, LogOut, MoreHorizontal, Wallet, Sprout, TrendingUp,
 } from "lucide-react";
 import { cx, Spinner } from "./ui";
 import { useApp } from "./app-context";
@@ -22,6 +22,7 @@ const GROUPS = [
   ] },
   { title: "Plan & grow", items: [
     { href: "/grow", label: "Grow money", icon: Sprout },
+    { href: "/invest", label: "Practice investing", icon: TrendingUp },
     { href: "/goals", label: "Goals", icon: Target },
     { href: "/budgets", label: "Budgets", icon: PiggyBank },
     { href: "/payoff", label: "EMIs & cards", icon: CreditCard },

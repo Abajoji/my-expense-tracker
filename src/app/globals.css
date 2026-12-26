@@ -102,7 +102,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.6; }
   background-size: 44px 44px;
   mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
 }
-body > * { position: relative; z-index: 1; }
+body > *:not([role="dialog"]) { position: relative; z-index: 1; }
 
 .hud-card { box-shadow: var(--glow); }
 .dark .hud-card { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
