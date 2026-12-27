@@ -17,7 +17,7 @@ const problems = [];
       const p = await ctx.newPage();
       let where = '';
       p.on('pageerror', (e) => problems.push(`[${dataset}/${vp.n}] ${where} PAGEERROR ${e.message.slice(0, 300)}`));
-      p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource.*(sign|storage)/.test(m.text())) problems.push(`[${dataset}/${vp.n}] ${where} CONSOLE ${m.text().slice(0, 300)}`); });
+      p.on('console', (m) => { if (m.type() === 'error' && !(where === 'withdraw too much' && /status of 400/.test(m.text())) && !/Failed to load resource.*(sign|storage)/.test(m.text())) problems.push(`[${dataset}/${vp.n}] ${where} CONSOLE ${m.text().slice(0, 300)}`); });
       const check = async (label) => {
         where = label;
         await p.waitForTimeout(900);
@@ -50,7 +50,7 @@ const problems = [];
       await check('add modal filled');
       await esc();
       await tryClick('button[aria-label="Ask the assistant"]', 'assistant open');
-      for (const q of ['Where did I spend the most last month?', 'Any unusual spending?', 'When will I reach my savings goal?', 'xyz nonsense ???', 'my friend wants to build 100k usd', 'I want to save 5 lakh in 2 years', 'spent 450 on Swiggy and 200 petrol', 'chai 20 aur auto 80 yesterday by upi']) {
+      for (const q of ['Where did I spend the most last month?', 'Any unusual spending?', 'When will I reach my savings goal?', 'xyz nonsense ???', 'my friend wants to build 100k usd', 'I want to save 5 lakh in 2 years', 'spent 450 on Swiggy and 200 petrol', 'What should I invest in with no loss?', 'chai 20 aur auto 80 yesterday by upi']) {
         await p.getByLabel('Ask a question').fill(q); await p.keyboard.press('Enter'); await p.waitForTimeout(1200); await check('assistant: ' + q);
       }
       await tryClick('button:has-text("Save all 2")', 'assistant save drafts'); await p.waitForTimeout(800); await check('assistant drafts saved');
@@ -75,6 +75,17 @@ const problems = [];
       try { await p.getByPlaceholder('0', { exact: true }).fill('99999999999'); await p.locator('body').click({ position: { x: 5, y: 5 } }); await check('grow huge cash'); } catch {}
       try { await p.getByRole('button', { name: 'Buy more', exact: true }).click({ timeout: 1500 }); await check('grow risk high'); } catch {}
       try { await p.getByPlaceholder('e.g. 2000').fill('5000'); await check('grow prepay'); } catch {}
+      await go('/invest');
+      await tryClick('ul li button:has-text("Put in")', 'invest modal');
+      await tryClick('[role="dialog"] button:text-is("Put in")', 'invested'); await p.waitForTimeout(800); await check('invest holding');
+      await tryClick('button:text-is("Withdraw")', 'withdraw modal');
+      await p.locator('[role="dialog"] input').fill('999999999'); await tryClick('[role="dialog"] button:text-is("Withdraw")', 'withdraw too much');
+      if (!(await p.getByText("You can't withdraw more than it's worth now.").count())) problems.push(`[${dataset}/${vp.n}] over-withdrawal not refused`);
+      await p.locator('[role="dialog"] input').fill('100.50'); await tryClick('[role="dialog"] button:text-is("Withdraw")', 'withdrew some'); await p.waitForTimeout(800);
+      await tryClick('button:text-is("Withdraw")', 'withdraw modal 2'); await tryClick('button:text-is("Withdraw all")', 'withdrew all'); await p.waitForTimeout(800);
+      if (!(await p.getByText('Everything has been taken out.').count())) problems.push(`[${dataset}/${vp.n}] withdraw all left something behind`);
+      await p.getByLabel('Search funds').fill('test'); await tryClick('button:has-text("Search")', 'fund search'); await p.waitForTimeout(500); await tryClick('button:text-is("Look")', 'fund details'); await esc();
+      await tryClick('button:has-text("Start over")', 'start over'); await tryClick('button:has-text("Clear practice money")', 'started over'); await p.waitForTimeout(800); await check('invest cleared');
       await go('/budgets');
       await go('/goals');
       await tryClick('button:has-text("New goal"), button:has-text("Create goal")', 'new goal'); await esc();

@@ -87,6 +87,19 @@ http.createServer(async (req, res) => {
   if (url.pathname.startsWith("/storage/v1/object/list")) return send(res, 200, []);
   if (url.pathname.startsWith("/storage/v1/object/sign")) return send(res, 200, { signedURL: "/storage/v1/object/sign/x?token=y" });
   if (url.pathname.startsWith("/storage/v1/")) return send(res, 200, { Key: "receipts/x" });
+  // Fund price source (set FUND_API_URL=http://localhost:54329). Made-up prices, for tests only.
+  if (url.pathname === "/mf/search") return send(res, 200, [{ schemeCode: 500001, schemeName: "Test Midcap Fund - Direct Plan - Growth" }, { schemeCode: 500002, schemeName: "Test Fund - Regular Plan - Growth" }, { schemeCode: 500003, schemeName: "Test Closed Fund - Direct Plan - Growth" }]);
+  const fund = url.pathname.match(/^\/mf\/(\d+)$/);
+  if (fund) {
+    if (dataset === "noprices") return send(res, 500, {});
+    const code = Number(fund[1]);
+    const names = { 120716: ["Test Nifty 50 Index Fund - Direct Plan - Growth", "Other Scheme - Index Funds"], 119125: ["Test Liquid Fund - Direct Plan - Growth", "Debt Scheme - Liquid Fund"], 119132: ["Test Gold ETF Fund of Fund - Direct Plan - Growth", "Other Scheme - FoF Domestic"] };
+    const [scheme_name, scheme_category] = names[code] ?? [`Test Fund ${code} - Direct Plan - Growth`, "Equity Scheme - Mid Cap Fund"];
+    const swing = code === 119125 ? 0 : 15;
+    const start = code === 500003 ? 400 : 1;
+    const data = Array.from({ length: 1500 }, (_, i) => { const [y, m, d] = daysAgo(start + i).split("-"); return { date: `${d}-${m}-${y}`, nav: (100 - i * 0.02 + swing * Math.sin(i / 90)).toFixed(5) }; });
+    return send(res, 200, { meta: { scheme_code: code, scheme_name, scheme_category }, data, status: "SUCCESS" });
+  }
   if (url.pathname.startsWith("/rest/v1/rpc/")) return send(res, 200, null);
   const m = url.pathname.match(/^\/rest\/v1\/(\w+)$/);
   if (!m) return send(res, 404, { message: "not found" });

@@ -35,6 +35,7 @@ Money columns are `numeric(12,2)` with `> 0` checks (goal `current_amount` allow
 | `savings_goals` | `id`, `user_id`, `name`, `target_amount`, `current_amount`, `target_date`, `description` | Progress, remaining, monthly target and completion are computed in the app. |
 | `recurring_transactions` | `id`, `user_id`, `type`, `amount`, `category_id`, `description`, `frequency` (`weekly`/`biweekly`/`monthly`/`quarterly`/`annually`), `start_date`, `next_due_date`, `end_date`, `is_active`, `last_recorded_date` | Schedules only. Nothing is ever posted automatically. |
 | `debts` | `id`, `user_id`, `name`, `kind` (`credit_card`/`emi`/`loan`/`other`), `balance` (≥0), `apr` (0–100), `min_payment`, `due_day` (1–31), `notes` | Payoff planner input. User-entered only. Own-row RLS, sanitising trigger. |
+| `practice_trades` | `id`, `user_id`, `kind` (`invest`/`withdraw`), `scheme_code`, `scheme_name`, `amount`, `units`, `nav`, `nav_date` | Practice investing (pretend money, rupees). Own-row RLS with select/insert/delete only, so past trades can't be edited. A trigger refuses withdrawing more units than are held. |
 
 ### Storage
 

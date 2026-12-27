@@ -30,6 +30,7 @@ savings goals, recurring schedules (confirmed manually), reports with CSV/Excel 
 | Morning check-in | Opt-in push around 8 AM IST: safe to spend today and the next bill, from the same daily cron as due alerts (`checkin_jobs()`) |
 | Your data | Excel/CSV export, "Delete my data" (type DELETE; keeps the login), public `/privacy` page |
 | Grow money | Educational, not advice: emergency fund (6 months of spending), costly debt (12%+) first, a SIP / safe / gold mix by risk comfort and time horizon with projections at assumed returns, prepay-EMI-vs-invest comparison, trading caution, India tax-saver reminder before 31 March (INR users) |
+| Practice investing | `/invest`: **pretend money only**, no broker and no real orders. Two questions give a suggested mix (shares / steady / gold) with the reason, the risk and the real biggest past fall of each example fund. Put in and withdraw at the last published daily price; see gain or loss, plain-language tips and a beginner glossary. Any Indian mutual fund can be searched. Prices older than 7 days are marked and can't be used, and a missing price is never guessed. Prices: mfapi.in (free, no key), rupees only |
 | Alerts | Dashboard flags unusual spending (a category this month is ≥1.5× its average of the previous 3 months, e.g. "Shopping is 2× your usual") and lists bills due in the next 14 days from your recurring schedules |
 | Payoff planner | Enter credit cards, EMIs and loans (balance, yearly rate, minimum payment). Choose highest-rate-first or smallest-balance-first plus an extra monthly amount; see debt-free date, total interest, savings vs minimums only, payoff order and a balance chart |
 | Receipts | Attach a receipt photo or PDF (≤5 MB, large photos shrunk in the browser) to any transaction. Stored in a private Supabase Storage bucket under your own folder; viewed through 5-minute signed links; removed when the transaction or account is deleted |
@@ -164,6 +165,7 @@ See [docs/DATABASE.md](docs/DATABASE.md). To set up a new Supabase project, run 
 
 ```
 node tests/mock-supabase.mjs &
+export FUND_API_URL=http://localhost:54329
 NEXT_PUBLIC_SUPABASE_URL=http://localhost:54329 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=x npx next build && NEXT_PUBLIC_SUPABASE_URL=http://localhost:54329 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=x npx next start -p 3200 &
 node tests/ui-sweep.cjs
 ```
