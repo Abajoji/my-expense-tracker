@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classify, fundStats, isStale, portfolio, reviewTips, splitAmount, tradeUnits, type FundPrice, type PracticeTrade } from "../src/lib/practice";
+import { classify, fundStats, isStale, portfolio, reviewTips, splitAmount, timing, tradeUnits, type TimingInput, type FundPrice, type PracticeTrade } from "../src/lib/practice";
 import { answer } from "../src/lib/assistant";
 
-const price = (code: number, nav: number, cls: FundPrice["cls"] = "equity"): FundPrice => ({ code, name: `Fund ${code}`, category: "", cls, nav, navDate: "2026-12-24", stats: { yearReturnPct: 5, worstFallPct: 38, years: 10, risk: "High" } });
+const price = (code: number, nav: number, cls: FundPrice["cls"] = "equity"): FundPrice => ({ code, name: `Fund ${code}`, category: "", cls, nav, navDate: "2026-12-24", stats: { yearReturnPct: 5, worstFallPct: 38, years: 10, belowHighPct: 6, endedLowerPct: { 1: 20, 3: 5, 5: 0 }, risk: "High" } });
 let n = 0;
 const trade = (kind: PracticeTrade["kind"], code: number, amount: number, nav: number): PracticeTrade => ({ id: String(++n), kind, scheme_code: code, scheme_name: `Fund ${code}`, amount, units: amount / nav, nav, nav_date: "2026-12-01", created_at: `2026-12-01T00:00:${String(n).padStart(2, "0")}Z` });
 const mix = { equity: 50, debt: 35, gold: 15 };
@@ -66,4 +66,37 @@ test("assistant is honest about no-loss investing and leaves spending questions 
   const data = { transactions: [], categories: [], budgets: [], goals: [], recurring: [], debts: [], currency: "INR" };
   assert.match(answer("invest in stocks with no loss", data).text, /Nobody can promise/);
   assert.doesNotMatch(answer("how much did I spend on stocks", data).text, /Practice investing/);
+});
+
+test("distance from the high, and how often a stretch ended lower", () => {
+  // Rises 1 a month for 8 years, then drops by half in the last month.
+  const pts = Array.from({ length: 97 }, (_, i) => ({ date: `${2018 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`, nav: i === 96 ? 97 : 100 + i }));
+  const s = fundStats(pts);
+  assert.equal(s.belowHighPct, 50.3); // 97 against 195
+  assert.equal(s.endedLowerPct[1], 1); // 1 of 85 one-year stretches
+  assert.equal(s.endedLowerPct[5], 3); // 1 of 37 five-year stretches
+  assert.equal(fundStats(pts.slice(-60)).endedLowerPct[3], null); // too little history
+});
+
+const base: TimingInput = { emergencyGap: 0, costlyDebt: null, surplus: 5000, years: 10, mix, holdings: [], examples: [] };
+const inr = (x: number) => `₹${x}`;
+
+test("when to invest: ready, wait and unknown", () => {
+  assert.equal(timing(base, inr).investVerdict, "ready");
+  assert.equal(timing({ ...base, emergencyGap: null }, inr).investVerdict, "check");
+  assert.equal(timing({ ...base, emergencyGap: null, costlyDebt: { name: "Card", apr: 36 } }, inr).investVerdict, "wait");
+  assert.equal(timing({ ...base, surplus: 0 }, inr).investVerdict, "wait");
+  assert.equal(timing({ ...base, years: 1 }, inr).investVerdict, "wait");
+});
+
+test("when to withdraw: need, drift and debt are reasons; a fall alone is not", () => {
+  const even = [trade("invest", 1, 500, 100), trade("invest", 2, 350, 100), trade("invest", 3, 150, 100)];
+  const down = { 1: price(1, 90), 2: price(2, 100, "debt"), 3: price(3, 100, "gold") };
+  const fall = timing({ ...base, holdings: portfolio(even, down).holdings }, inr);
+  assert.equal(fall.reasonsToWithdraw, 0);
+  assert.match(fall.withdraw[0].title, /down 10\.0%/);
+  assert.equal(timing({ ...base, years: 1, holdings: portfolio(even, down).holdings }, inr).withdraw[0].state, "act");
+  const lopsided = timing({ ...base, holdings: portfolio([trade("invest", 1, 1000, 100)], { 1: price(1, 100) }).holdings }, inr);
+  assert.match(lopsided.withdraw[0].why, /100%.*50%.*₹500/);
+  assert.equal(timing({ ...base, holdings: portfolio(even, {}).holdings }, inr).withdrawKnown, false);
 });
