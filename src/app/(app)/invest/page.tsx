@@ -5,6 +5,7 @@ import { AlertTriangle, Bot, Info, RotateCcw, Search } from "lucide-react";
 import { useApp } from "@/components/app-context";
 import { useToast } from "@/components/toast";
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner } from "@/components/ui";
+import { InvestTiming } from "@/components/invest-timing";
 import { useData } from "@/lib/use-data";
 import { createClient } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/data";
@@ -52,6 +53,7 @@ export default function InvestPage() {
   const { transactions, debts, loading: dataLoading } = useData(["transactions", "debts"]);
   const [trades, setTrades] = useState<PracticeTrade[] | null>(null);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<"practice" | "when">("practice");
   const [prices, setPrices] = useState<Record<number, FundPrice>>({});
   const [pricesDone, setPricesDone] = useState(false);
   const [amount, setAmount] = useState<string | null>(null);
@@ -185,9 +187,21 @@ export default function InvestPage() {
     <>
       <PageHeader title="Practice investing" subtitle="Learn how investing feels with pretend money and real prices." actions={<Badge tone="accent">Practice money only</Badge>} />
       <Alert tone="warn"><span className="flex items-start gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" /> Nothing here is real money. No shares are bought and no bank or broker is connected. Real investments can lose money, and nobody can promise “no loss”. This is for learning, not financial advice.</span></Alert>
+      {settings.currency === "USD" && <div className="mt-3"><Alert tone="accent"><span className="flex items-start gap-2"><Info className="mt-0.5 size-4 shrink-0" /> Living in the US? These are Indian funds, priced in rupees. For US taxpayers, funds from outside the US usually bring extra tax rules and forms (look up “PFIC” and Form 8621). Use them here to learn, not to buy.</span></Alert></div>}
       {error && <div className="mt-4"><Alert>{error}</Alert></div>}
 
-      <div className="mt-6 space-y-6">
+      <Segmented className="mt-6" value={tab} onChange={setTab} options={[{ value: "practice", label: "Practise" }, { value: "when", label: "When to invest or withdraw" }]} />
+
+      {tab === "when" && (
+        <div className="mt-6">
+          <InvestTiming money={rupees} pricesDone={pricesDone} input={{
+            emergencyGap: plan.emergencyGap, costlyDebt: plan.costlyDebts[0] ?? null, surplus: plan.surplus, years, mix, holdings: folio.holdings,
+            examples: CLASSES.flatMap((cls) => { const fund = prices[EXAMPLE_FUNDS[cls].code]; return fund && !isStale(fund.navDate, today) ? [{ cls, fund }] : []; }),
+          }} />
+        </div>
+      )}
+
+      {tab === "practice" && <div className="mt-6 space-y-6">
         <Card>
           <CardHeader title="Your practice money" subtitle="Separate from your transactions, balance and budgets" action={trades.length > 0 ? <Button size="sm" variant="ghost" onClick={() => setResetting(true)}><RotateCcw className="size-3.5" /> Start over</Button> : undefined} />
           {!trades.length ? (
@@ -321,7 +335,7 @@ export default function InvestPage() {
             </ul>
           </Card>
         )}
-      </div>
+      </div>}
 
       <Modal
         open={trade !== null}

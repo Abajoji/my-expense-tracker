@@ -175,10 +175,10 @@ export function answer(question: string, data: AssistantData, today = new Date()
   }
 
   // --- investing: always the same honest answer, pointing to the practice page
-  if (/\b(invest(ing|ments?)?|stocks?|share market|shares|mutual funds?|sip)\b/.test(q) && !/how much|spent|spend|income|earn/.test(q) && !findCategory(q, data.categories)) {
+  if ((/\bwhen (should|do|to|can)\b.*\b(sell|withdraw)\b/.test(q) || /\b(invest(ing|ments?)?|stocks?|share market|shares|mutual funds?|sip)\b/.test(q)) && !/how much|spent|spend|income|earn/.test(q) && !findCategory(q, data.categories)) {
     const promise = /no[ -]?loss|without (any )?(loss|risk)|risk[ -]?free|guarante|sure (profit|return)/.test(q);
     return {
-      text: `${promise ? "Nobody can promise investing without losses: prices go down as well as up. What you can do is spread your money and only invest what you won't need soon.\n\n" : ""}A good order for a beginner is: keep about 6 months of spending in the bank, clear debt that costs 12% or more, then invest a little every month across shares, steadier funds and gold.\n\nOpen Practice investing in the menu to try it with pretend money. It suggests a mix for you, shows how far each part has fallen before, and lets you put money in and withdraw it. No real money is used. This is for learning, not financial advice.`,
+      text: `${promise ? "Nobody can promise investing without losses: prices go down as well as up. What you can do is spread your money and only invest what you won't need soon.\n\n" : ""}A good order for a beginner is: keep about 6 months of spending in the bank, clear debt that costs 12% or more, then invest a little every month across shares, steadier funds and gold.\n\nOpen Practice investing in the menu to try it with pretend money. It suggests a mix for you, shows how far each part has fallen before, and lets you put money in and withdraw it. Its "When to invest or withdraw" tab checks your own numbers for reasons to wait, invest or take money out; nobody can know the right day in advance. No real money is used. This is for learning, not financial advice.`,
       suggestions: ["How can I cut my spending?", "How fast can I clear my debts?"],
     };
   }
